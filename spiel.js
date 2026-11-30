@@ -48,25 +48,33 @@ function neuesProtokoll() {
 // ---------------------------------------------------------------------
 function pruefeDaten() {
   const fehler = [];
-  const breite = KARTE[0].length;
-  const erlaubt = ["#", "=", ".", "D", "d", "R", "L", "v"];
-  KARTE.forEach(function (zeile, z) {
-    if (zeile.length !== breite) fehler.push("karte.js: Zeile " + (z + 1) + " der Karte ist " + zeile.length + " Zeichen lang, die erste " + breite + ".");
-    [...zeile].forEach(function (c, s) {
-      if (!erlaubt.includes(c)) fehler.push("karte.js: Unbekanntes Zeichen „" + c + "“ in Zeile " + (z + 1) + ", Spalte " + (s + 1) + ".");
+  const erlaubt = ["#", "=", ".", "D", "d", "R", "L", "v", "^", "A"];
+  for (const e of ETAGEN) {
+    const KARTE = e.karte, wo = "karte.js, " + e.name;
+    const breite = KARTE[0].length;
+    KARTE.forEach(function (zeile, z) {
+      if (zeile.length !== breite) fehler.push(wo + ": Zeile " + (z + 1) + " der Karte ist " + zeile.length + " Zeichen lang, die erste " + breite + ".");
+      [...zeile].forEach(function (c, s) {
+        if (!erlaubt.includes(c)) fehler.push(wo + ": Unbekanntes Zeichen „" + c + "“ in Zeile " + (z + 1) + ", Spalte " + (s + 1) + ".");
+      });
     });
-  });
-  const feld = function (s, z) { return (KARTE[z] || "")[s] || ""; };
-  for (const d of WANDDINGE) {
-    const c = feld(d.x, d.z);
-    if (!["#", "=", "D", "d", "R", "L"].includes(c)) fehler.push("karte.js: WANDDINGE " + d.art + " bei x " + d.x + ", z " + d.z + " hängt nicht an einer Wand.");
-    if (!["N", "S", "O", "W"].includes(d.seite)) fehler.push("karte.js: WANDDINGE " + d.art + " bei x " + d.x + ", z " + d.z + ": seite muss N, S, O oder W sein.");
-    if (d.art === "loescher" && !LOESCHER[d.loescher]) fehler.push("karte.js: Unbekannter Löscher „" + d.loescher + "“ in WANDDINGE.");
+    const feld = function (s, z) { return (KARTE[z] || "")[s] || ""; };
+    for (const d of e.wanddinge.concat(e.loescherPlaetze.map(function (p) { return Object.assign({ art: "Löscherplatz" }, p); }))) {
+      const c = feld(d.x, d.z);
+      if (!["#", "=", "D", "d", "R", "L", "A"].includes(c)) fehler.push(wo + ": " + d.art + " bei x " + d.x + ", z " + d.z + " hängt nicht an einer Wand.");
+      if (!["N", "S", "O", "W"].includes(d.seite)) fehler.push(wo + ": " + d.art + " bei x " + d.x + ", z " + d.z + ": seite muss N, S, O oder W sein.");
+    }
+    for (const art of e.loescherVorrat) if (!LOESCHER[art]) fehler.push(wo + ": Unbekannter Löscher „" + art + "“ in loescherVorrat.");
+    if (e.loescherVorrat.length > e.loescherPlaetze.length) fehler.push(wo + ": Mehr Löscher im Vorrat als Plätze.");
+    if (e.raeume.length > 8) fehler.push(wo + ": Höchstens 8 Räume sind möglich.");
   }
-  const raumIds = RAEUME.map(function (r) { return r.id; });
+  const etagenIds = ETAGEN.map(function (e) { return e.id; });
   for (const sz of SZENARIEN) {
-    if (!raumIds.includes(sz.raum)) fehler.push("daten.js: Szenario „" + sz.id + "“: Raum „" + sz.raum + "“ gibt es nicht in RAEUME.");
+    const e = ETAGEN.find(function (et) { return et.id === sz.etage; });
+    if (!e) { fehler.push("daten.js: Szenario „" + sz.id + "“: Etage „" + sz.etage + "“ gibt es nicht (" + etagenIds.join(", ") + ")."); continue; }
+    if (!e.raeume.some(function (r) { return r.id === sz.raum; })) fehler.push("daten.js: Szenario „" + sz.id + "“: Raum „" + sz.raum + "“ gibt es im " + e.name + " nicht.");
     if (!WIRKUNG[sz.klasse]) fehler.push("daten.js: Szenario „" + sz.id + "“: Brandklasse „" + sz.klasse + "“ fehlt in WIRKUNG.");
+    if (!STARTPLAETZE[sz.etage]) fehler.push("daten.js: Für die Etage „" + sz.etage + "“ fehlt ein Startplatz in STARTPLAETZE.");
   }
   for (const klasse of Object.keys(WIRKUNG)) {
     for (const art of Object.keys(LOESCHER)) {
@@ -74,9 +82,10 @@ function pruefeDaten() {
       if (!e || !["gut", "geht", "wirkungslos", "gefaehrlich"].includes(e.art)) fehler.push("daten.js: Bei WIRKUNG → " + klasse + " → " + art + " fehlt die Art (gut, geht, wirkungslos oder gefaehrlich).");
     }
   }
-  if (RAEUME.length > 8) fehler.push("karte.js: Höchstens 8 Räume sind möglich.");
-  if (feld(Math.floor(START.x), Math.floor(START.z)) !== ".") fehler.push("karte.js: Der Startplatz liegt nicht auf dem Boden.");
-  for (const k of KOLLEGEN) if (!Array.isArray(k.weg) || k.weg.length === 0) fehler.push("karte.js: Kollege " + k.name + " hat keinen Weg.");
+  for (const k of KOLLEGEN) {
+    if (!Array.isArray(k.weg) || k.weg.length === 0) fehler.push("karte.js: Kollege " + k.name + " hat keinen Weg.");
+    if (!etagenIds.includes(k.etage)) fehler.push("karte.js: Kollege " + k.name + ": unbekannte Etage „" + k.etage + "“.");
+  }
   return fehler;
 }
 
@@ -153,20 +162,23 @@ function zeigeBildschirm(id) {
 function starteEinsatz() {
   if (!grafikBereit) return;
   if (!weltGebaut) baueWelt();
-  setzeWeltZurueck();
+  szenario = ausgewaehltesSzenario || SZENARIEN[Math.floor(Math.random() * SZENARIEN.length)];
+  setzeWeltZurueck(szenario);
   setzeBrandZurueck();
   setzeTelefonZurueck();
   stoppeAlleToene();
-  szenario = ausgewaehltesSzenario || SZENARIEN[Math.floor(Math.random() * SZENARIEN.length)];
+  const start = STARTPLAETZE[szenario.etage];
+  setzeAktiveEtage(etageNachId(szenario.etage));
   spieler = {
-    x: START.x, z: START.z, blick: START.blick * Math.PI / 180, neigung: -0.12,
-    augeY: 1.2, sitzt: true, geduckt: false, gesundheit: 100, loescher: null,
+    x: start.x, z: start.z, blick: start.blick * Math.PI / 180, neigung: -0.12,
+    augeY: start.sitzt ? 1.2 : 1.65, sitzt: !!start.sitzt, geduckt: false, gesundheit: 100, loescher: null,
     schritt: 0, wackeln: 0, rauchDichte: 0,
   };
   kollegen = KOLLEGEN.map(function (d) {
-    return { daten: d, name: d.name, x: d.x, z: d.z, blick: (d.blick || 0) * Math.PI / 180, sitzt: true,
+    return { daten: d, name: d.name, etage: etageNachId(d.etage), x: d.x, z: d.z, blick: (d.blick || 0) * Math.PI / 180, sitzt: true,
       gewarnt: false, geht: false, draussen: false, wegpunkt: 0, schritt: 0, losUm: 0 };
   });
+  element("blende").classList.remove("an");
   protokoll = neuesProtokoll();
   ereignisse = {};
   zeit = 0;
@@ -245,20 +257,48 @@ function bewegeSpieler(dt) {
     let mx = f[0] * eingabe.vor + r[0] * eingabe.seit, mz = f[1] * eingabe.vor + r[1] * eingabe.seit;
     const l = Math.hypot(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
-    const tempo = spieler.geduckt ? SPIELWERTE.tempoGeduckt : SPIELWERTE.tempo;
+    spieler.sprintet = eingabe.sprint && !spieler.geduckt && eingabe.vor > 0;
+    const tempo = spieler.geduckt ? SPIELWERTE.tempoGeduckt : (spieler.sprintet ? SPIELWERTE.tempoSprint : SPIELWERTE.tempo);
     vx = mx * tempo;
     vz = mz * tempo;
+  } else {
+    spieler.sprintet = false;
   }
   const R = 0.25;
   if (vx && platzFrei(spieler.x + vx * dt, spieler.z, R)) spieler.x += vx * dt;
   if (vz && platzFrei(spieler.x, spieler.z + vz * dt, R)) spieler.z += vz * dt;
   const bewegt = Math.hypot(vx, vz) > 0.1;
-  if (bewegt) spieler.schritt += dt * (spieler.geduckt ? 5 : 8);
+  if (bewegt) spieler.schritt += dt * (spieler.geduckt ? 5 : (spieler.sprintet ? 11 : 8));
   const zielY = spieler.sitzt ? 1.2 : (spieler.geduckt ? 1.0 : 1.65);
   spieler.augeY += (zielY - spieler.augeY) * Math.min(1, dt * 6);
-  spieler.wackeln = bewegt ? Math.sin(spieler.schritt) * 0.025 : spieler.wackeln * 0.85;
+  spieler.wackeln = bewegt ? Math.sin(spieler.schritt) * (spieler.sprintet ? 0.04 : 0.025) : spieler.wackeln * 0.85;
 
-  if (zeichenAn(Math.floor(spieler.x), Math.floor(spieler.z)) === "v") beende("sammelstelle");
+  // Ausgänge und Treppen (erst, wenn man ein Stück im Feld steht)
+  const s = Math.floor(spieler.x), z = Math.floor(spieler.z);
+  const c = zeichenAn(s, z);
+  if (c === "A") beende("sammelstelle");
+  else if (c === "v" && spieler.z - z > 0.2) wechsleEtage(-1);
+  else if (c === "^" && spieler.z - z > 0.2) wechsleEtage(1);
+}
+
+// Über die Treppe auf eine andere Etage (kurze Überblendung)
+function wechsleEtage(richtung) {
+  const ziel = W.idx + richtung;
+  if (ziel < 0 || ziel >= etagen.length) return;
+  const ankunft = treppenAnkunft(ziel, richtung < 0 ? "^" : "v");
+  if (!ankunft) return;
+  stoppeSpruehStrahl();
+  partikel = partikel.filter(function (p) { return p.art !== "spray"; });
+  setzeAktiveEtage(ziel);
+  spieler.x = ankunft.x;
+  spieler.z = ankunft.z;
+  spieler.blick = ankunft.blick;
+  spieler.neigung = 0;
+  const blende = element("blende");
+  blende.classList.add("an");
+  setTimeout(function () { blende.classList.remove("an"); }, 60);
+  spieleTuer();
+  zeigeMeldung(fuelle(MELDUNGEN.etage, { etage: W.name }), "info", 2500);
 }
 
 function schalteDucken() {
@@ -287,8 +327,8 @@ function findeZiel() {
   for (const a of abgestellt) pruefe(a.x, 0.3, a.z, 2.0, 0.3, { art: "abgestellt", a: a });
   for (const t of tueren) pruefe(t.mitte[0], 1.1, t.mitte[1], 2.2, 0.4, { art: "tuer", t: t });
   for (const w of wandTeile) pruefe(w.x, w.y, w.z, 2.0, w.art === "aufzug" ? 0.5 : 0.3, { art: w.art, w: w });
-  for (const k of kollegen) if (!k.draussen && !k.gewarnt) pruefe(k.x, k.sitzt ? 1.0 : 1.4, k.z, 2.6, 0.35, { art: "kollege", k: k });
-  if (szenario.deckel && brand && !brand.aus && !deckel.aufPfanne) pruefe(brand.x, brand.y, brand.z, 1.9, 0.35, { art: "deckel" });
+  for (const k of kollegen) if (!k.draussen && !k.gewarnt && k.etage === W.idx) pruefe(k.x, k.sitzt ? 1.0 : 1.4, k.z, 2.6, 0.35, { art: "kollege", k: k });
+  if (szenario.deckel && brand && !brand.aus && brand.etage === W.idx && !deckel.aufPfanne) pruefe(brand.x, brand.y, brand.z, 1.9, 0.35, { art: "deckel" });
   return bestes;
 }
 
@@ -341,7 +381,7 @@ function benutze() {
     case "abgestellt":
       if (l) { zeigeMeldung(MELDUNGEN.haendeVoll, "info"); break; }
       spieler.loescher = z.a.loescher;
-      abgestellt = abgestellt.filter(function (a) { return a !== z.a; });
+      abgestellt.splice(abgestellt.indexOf(z.a), 1);
       zeigeMeldung(fuelle(MELDUNGEN.aufgehoben, { loescher: LOESCHER[spieler.loescher.art].name }), "info");
       break;
     case "tuer":
@@ -421,7 +461,7 @@ function stelleAb() {
 function oeffnePlan(standort) {
   protokoll.planGesehen = true;
   const c = element("plan-gross");
-  zeichnePlan(c.getContext("2d"), c.width, c.height, standort);
+  zeichnePlan(c.getContext("2d"), c.width, c.height, standort, W);
   element("plan-ansicht").hidden = false;
   gibMausFrei();
   element("plan-zu").focus({ preventScroll: true });
@@ -460,26 +500,28 @@ function aktualisiereKollegen(dt) {
     k.z += dz / d * schritt;
     k.blick = Math.atan2(dx, -dz);
     k.schritt += dt * 7;
-    for (const t of tueren) {
+    for (const t of etagen[k.etage].tueren) {
       if (!t.offen && Math.hypot(t.mitte[0] - k.x, t.mitte[1] - k.z) < 1.1) {
         t.offen = true;
         t.leerSeit = 0;
-        spieleTuer();
+        if (k.etage === W.idx) spieleTuer();
       }
     }
   }
 }
 
 function aktualisiereTueren(dt) {
-  for (const t of tueren) {
-    const ziel = t.offen ? t.auf : t.zu;
-    const diff = ziel - t.winkel;
-    t.winkel += Math.sign(diff) * Math.min(Math.abs(diff), 3.5 * dt);
-    if (t.art === "R" && t.offen) {
-      let jemandDa = Math.hypot(t.mitte[0] - spieler.x, t.mitte[1] - spieler.z) < 1.3;
-      for (const k of kollegen) if (!k.draussen && k.geht && Math.hypot(t.mitte[0] - k.x, t.mitte[1] - k.z) < 1.3) jemandDa = true;
-      t.leerSeit = jemandDa ? 0 : t.leerSeit + dt;
-      if (t.leerSeit > 1.5) { t.offen = false; spieleTuer(); }
+  for (const e of etagen) {
+    for (const t of e.tueren) {
+      const ziel = t.offen ? t.auf : t.zu;
+      const diff = ziel - t.winkel;
+      t.winkel += Math.sign(diff) * Math.min(Math.abs(diff), 3.5 * dt);
+      if (t.art === "R" && t.offen) {
+        let jemandDa = e === W && Math.hypot(t.mitte[0] - spieler.x, t.mitte[1] - spieler.z) < 1.3;
+        for (const k of kollegen) if (!k.draussen && k.geht && k.etage === e.idx && Math.hypot(t.mitte[0] - k.x, t.mitte[1] - k.z) < 1.3) jemandDa = true;
+        t.leerSeit = jemandDa ? 0 : t.leerSeit + dt;
+        if (t.leerSeit > 1.5) { t.offen = false; if (e === W) spieleTuer(); }
+      }
     }
   }
 }
@@ -505,7 +547,7 @@ function aktualisiereGesundheit(dt) {
       schaden += SPIELWERTE.hitzeSchaden * dt;
       meldeEinmal("hitze", MELDUNGEN.hitze, 6, "gefahr");
     }
-    if (brand.vollbrand && zoneAn(spieler.x, spieler.z) === brand.zone) schaden += 25 * dt;
+    if (brand.vollbrand && brand.etage === W.idx && zoneAn(spieler.x, spieler.z) === brand.zone) schaden += 25 * dt;
   }
   if (schaden > 0) verletze(schaden);
   else spieler.gesundheit = Math.min(100, spieler.gesundheit + SPIELWERTE.erholung * dt);
@@ -525,7 +567,7 @@ function pruefeEreignisse() {
   if (!ereignisse.kollege && zeit >= SPIELWERTE.kollegeNach) {
     ereignisse.kollege = true;
     const k = kollegen[0];
-    if (k && !k.gewarnt && !k.draussen) zeigeUntertitel(k.name + ": „" + szenario.kollegeSagt + "“", 6000);
+    if (k && !k.gewarnt && !k.draussen && k.etage === W.idx) zeigeUntertitel(k.name + ": „" + szenario.kollegeSagt + "“", 6000);
   }
   const ankunft = protokoll.alarmiertUm !== null ? protokoll.alarmiertUm + SPIELWERTE.feuerwehrSekunden : SPIELWERTE.maxSekunden;
   if (!ereignisse.horn && zeit >= ankunft - 12) {
@@ -540,7 +582,8 @@ function aktualisiereFeuerTon() {
   if (!brand || brand.aus) { setzeFeuerTon(0, 0); return; }
   const dx = brand.x - spieler.x, dz = brand.z - spieler.z, d = Math.hypot(dx, dz);
   let laut = klemme((brand.flammen + 10) / 70, 0, 1.2) * 0.55 / (1 + d * 0.35);
-  if (zoneAn(spieler.x, spieler.z) !== brand.zone) laut *= 0.35;
+  if (brand.etage !== W.idx) laut *= 0.1;
+  else if (zoneAn(spieler.x, spieler.z) !== brand.zone) laut *= 0.35;
   const rechts = [Math.cos(spieler.blick), Math.sin(spieler.blick)];
   setzeFeuerTon(laut, d > 0.01 ? (dx * rechts[0] + dz * rechts[1]) / d * 0.85 : 0);
 }
@@ -585,8 +628,8 @@ function zeichneSzene() {
     if (i < zonen.length) {
       const q = zonen[i];
       zonenDaten.set([q.x0, q.z0, q.x1, q.z1], i * 4);
-      unten[i] = rauch[i].unten;
-      dichte[i] = rauch[i].dichte;
+      unten[i] = q.rauch.unten;
+      dichte[i] = q.rauch.dichte;
     } else {
       zonenDaten.set([-999, -999, -998, -998], i * 4);
       unten[i] = 99;
@@ -595,7 +638,7 @@ function zeichneSzene() {
   const dunkel = spieler.gesundheit < 45 ? (45 - spieler.gesundheit) / 45 * 0.55 : 0;
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   setzeSzenenWerte({ feuer: feuerLicht(), auge: auge, zonen: zonenDaten, unten: unten, dichte: dichte, sicht: spieler.rauchDichte * 0.9, dunkel: dunkel });
-  zeichneStatisch();
+  zeichneStatisch(W.netze);
   zeichneBeweglicheDinge(kollegen);
   zeichneEffekte(auge);
   // Der Löscher in der Hand (vor allem anderen, darum Tiefenpuffer leeren)
@@ -617,6 +660,7 @@ function aktualisiereAnzeige() {
   stand.style.width = g + "%";
   stand.style.background = g > 60 ? "#43a047" : g > 30 ? "#f9a825" : "#e53935";
   element("uhr").textContent = formatiereZeit(zeit);
+  element("etage-anzeige").textContent = W.kurz;
   const l = spieler.loescher;
   element("loescher-anzeige").hidden = !l;
   element("knopf-ablegen").hidden = !l;
@@ -699,9 +743,9 @@ function werteAus(grund) {
   }
   if (p.loescherBenutzt || p.zurueckGehaengt) punkt("aufhaengen", p.zurueckGehaengt ? 0 : 1, p.zurueckGehaengt ? A.aufhaengen.schlecht : A.aufhaengen.gut);
   if (brand && brand.zone >= 0) {
-    const raumTueren = tueren.filter(function (t) { return t.zoneA === brand.zone || t.zoneB === brand.zone; });
+    const raumTueren = etagen[brand.etage].tueren.filter(function (t) { return t.zoneA === brand.zone || t.zoneB === brand.zone; });
     const alleZu = raumTueren.every(function (t) { return !t.offen; });
-    punkt("tuer", alleZu ? 1 : 0, alleZu ? A.tuer.gut : fuelle(A.tuer.schlecht, { raum: zonen[brand.zone].name }));
+    punkt("tuer", alleZu ? 1 : 0, alleZu ? A.tuer.gut : fuelle(A.tuer.schlecht, { raum: brandRaum().name }));
   }
   punkt("aufzug", p.aufzug ? 0 : 1, p.aufzug ? A.aufzug.schlecht : A.aufzug.gut);
   punkt("sammelstelle", grund === "sammelstelle" ? 1 : 0, grund === "sammelstelle" ? fuelle(A.sammelstelle.gut, { sammelstelle: FIRMA.sammelstelle }) : A.sammelstelle.schlecht);

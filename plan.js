@@ -80,8 +80,10 @@ function passendSchreiben(ctx, text, x, y, maxBreite, groesse, fett) {
   ctx.fillText(text, x, y);
 }
 
-function zeichnePlan(ctx, breite, hoehe, standort) {
+// e = die Etage (aus welt.js), standort = [x, z] für „Sie befinden sich hier“
+function zeichnePlan(ctx, breite, hoehe, standort, e) {
   const schrift = "system-ui, Arial, sans-serif";
+  const daten = e.daten;
   ctx.save();
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, breite, hoehe);
@@ -97,12 +99,14 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
   ctx.fillText("Flucht- und Rettungsplan", kopf * 0.3, kopf * 0.5);
   ctx.textAlign = "right";
   ctx.font = Math.round(kopf * 0.27) + "px " + schrift;
-  ctx.fillText(FIRMA.name, breite - kopf * 0.3, kopf * 0.3);
-  ctx.fillText(FIRMA.adresse + ", " + FIRMA.etage, breite - kopf * 0.3, kopf * 0.7);
+  ctx.fillText(FIRMA.name + ", " + FIRMA.adresse, breite - kopf * 0.3, kopf * 0.3);
+  ctx.font = "bold " + Math.round(kopf * 0.3) + "px " + schrift;
+  ctx.fillText(e.name, breite - kopf * 0.3, kopf * 0.7);
 
   // Grundriss
   const rand = Math.round(hoehe * 0.03);
   const flaecheB = breite * 0.64, flaecheH = hoehe - kopf - rand * 2;
+  const KARTE = daten.karte;
   const B = KARTE[0].length, T = KARTE.length;
   const m = Math.min(flaecheB / B, flaecheH / T);
   const ox = rand, oy = kopf + rand + (flaecheH - T * m) / 2;
@@ -110,7 +114,7 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
   const Y = function (z) { return oy + z * m; };
   const zeichen = function (s, z) { return (z >= 0 && z < T && s >= 0 && s < B) ? KARTE[z][s] : ""; };
   const istWand = function (c) { return c === "#" || c === "=" || c === "L"; };
-  const istTuer = function (c) { return c === "D" || c === "d" || c === "R"; };
+  const istTuer = function (c) { return c === "D" || c === "d" || c === "R" || c === "A"; };
 
   for (let z = 0; z < T; z++) {
     for (let s = 0; s < B; s++) {
@@ -123,7 +127,8 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
   ctx.lineWidth = Math.max(1, m * 0.06);
   for (let z = 0; z < T; z++) {
     for (let s = 0; s < B; s++) {
-      if (zeichen(s, z) !== "v") continue;
+      const c = zeichen(s, z);
+      if (c !== "v" && c !== "^") continue;
       for (let i = 0; i < 3; i++) {
         ctx.beginPath(); ctx.moveTo(X(s), Y(z + i / 3)); ctx.lineTo(X(s + 1), Y(z + i / 3)); ctx.stroke();
       }
@@ -132,7 +137,7 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
   // Raumnamen
   ctx.fillStyle = "#7a7a7a";
   ctx.textAlign = "center";
-  for (const r of RAEUME) {
+  for (const r of daten.raeume) {
     const cx = X((r.von[0] + r.bis[0] + 1) / 2), cy = Y((r.von[1] + r.bis[1] + 1) / 2);
     const maxB = (r.bis[0] - r.von[0] + 1) * m * 0.9;
     let g = Math.max(6, m * 0.55);
@@ -167,21 +172,43 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
       }
     }
   }
-  // Fluchtwege
-  for (const w of FLUCHTWEGE) planPfeil(ctx, X(w[0]), Y(w[1]), X(w[2]), Y(w[3]), Math.max(2, m * 0.2));
-  // Feuerlöscher und Hausalarm
-  const SEITEN = { N: [0, -1], S: [0, 1], W: [-1, 0], O: [1, 0] };
-  for (const d of WANDDINGE) {
-    const [nx, nz] = SEITEN[d.seite];
-    const x = X(d.x + 0.5 + nx * 0.55), y = Y(d.z + 0.5 + nz * 0.55);
-    if (d.art === "loescher") planSymbolLoescher(ctx, x, y, m * 0.8);
-    if (d.art === "alarm") planSymbolAlarm(ctx, x, y, m * 0.8);
-  }
-  // Ausgang zur Sammelstelle
-  ctx.fillStyle = PLAN_GRUEN;
-  ctx.font = "bold " + Math.max(6, Math.round(m * 0.45)) + "px " + schrift;
+  // Ausgänge ins Freie
+  ctx.font = "bold " + Math.max(6, Math.round(m * 0.42)) + "px " + schrift;
   ctx.textAlign = "center";
-  ctx.fillText("Ausgang", X(25), Y(18.55));
+  for (let z = 0; z < T; z++) {
+    for (let s = 0; s < B; s++) {
+      if (zeichen(s, z) !== "A") continue;
+      ctx.fillStyle = PLAN_GRUEN;
+      ctx.fillRect(X(s) + m * 0.1, Y(z) + m * 0.1, m * 0.8, m * 0.8);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("A", X(s + 0.5), Y(z + 0.55));
+    }
+  }
+  // Treppen beschriften
+  ctx.fillStyle = "#555555";
+  for (const [c, text] of [["^", "hoch"], ["v", "runter"]]) {
+    let sx = 0, sz = 0, n = 0;
+    KARTE.forEach(function (zeile, z) { [...zeile].forEach(function (k, s) { if (k === c) { sx += s + 0.5; sz += z + 0.5; n++; } }); });
+    if (n) {
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      const tb = ctx.measureText(text).width;
+      ctx.fillRect(X(sx / n) - tb / 2 - 2, Y(sz / n) - m * 0.3, tb + 4, m * 0.6);
+      ctx.fillStyle = "#333333";
+      ctx.fillText(text, X(sx / n), Y(sz / n) + m * 0.1);
+    }
+  }
+  // Fluchtwege
+  for (const w of daten.fluchtwege) planPfeil(ctx, X(w[0]), Y(w[1]), X(w[2]), Y(w[3]), Math.max(2, m * 0.2));
+  // Feuerlöscher (so wie sie gerade hängen) und Hausalarm
+  for (const h of e.halter) {
+    if (h.bestueckt) planSymbolLoescher(ctx, X(h.x + h.n[0] * 0.3), Y(h.z + h.n[1] * 0.3), m * 0.8);
+  }
+  const SEITEN_PLAN = { N: [0, -1], S: [0, 1], W: [-1, 0], O: [1, 0] };
+  for (const d of daten.wanddinge) {
+    if (d.art !== "alarm") continue;
+    const [nx, nz] = SEITEN_PLAN[d.seite];
+    planSymbolAlarm(ctx, X(d.x + 0.5 + nx * 0.55), Y(d.z + 0.5 + nz * 0.55), m * 0.8);
+  }
   // Standort
   if (standort) {
     const x = X(standort[0]), y = Y(standort[1]);
@@ -212,7 +239,8 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
     ["pfeil", "Fluchtweg"],
     ["loescher", "Feuerlöscher"],
     ["alarm", "Hausalarm (Druckknopf)"],
-    ["treppe", "Treppe zum Ausgang"],
+    ["ausgang", "Ausgang ins Freie"],
+    ["treppe", e.idx === 0 ? "Treppe" : "Treppe (Ausgang im EG)"],
     ["hier", "Sie befinden sich hier"],
   ];
   for (const [art, text] of eintraege) {
@@ -222,6 +250,7 @@ function zeichnePlan(ctx, breite, hoehe, standort) {
     if (art === "alarm") planSymbolAlarm(ctx, sx, sy, zeile * 1.2);
     if (art === "treppe") { ctx.strokeStyle = "#8a8a8a"; ctx.lineWidth = 1; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(lx, ly + i * zeile * 0.3); ctx.lineTo(lx + zeile * 1.4, ly + i * zeile * 0.3); ctx.stroke(); } }
     if (art === "hier") { ctx.fillStyle = PLAN_ROT; ctx.beginPath(); ctx.arc(sx, sy, zeile * 0.5, 0, Math.PI * 2); ctx.fill(); }
+    if (art === "ausgang") { ctx.fillStyle = PLAN_GRUEN; ctx.fillRect(sx - zeile * 0.55, sy - zeile * 0.55, zeile * 1.1, zeile * 1.1); }
     ctx.fillStyle = "#1f1f1f";
     passendSchreiben(ctx, text, lx + zeile * 1.9, sy, lb - zeile * 1.9, zeile, false);
     ly += zeile * 1.6;

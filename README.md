@@ -3,7 +3,7 @@
 Browser-Spiel zum Thema Brandschutz für den JWSL-Kreativwettbewerb 2026/27.
 Ein Spiel von Niclas Rosenmüller und Marvin Sandtel, Klasse Eit25-2, BBS-Lingen TG.
 
-- **Büro-Einsatz (Hauptspiel):** Du sitzt in der Ego-Perspektive an deinem Schreibtisch, plötzlich riecht es verbrannt. Finde den Brand, warne alle, ruf die 112, hol den passenden Feuerlöscher und lösch das Feuer – mit dem Ausgang im Rücken und ohne in den Rauch zu laufen. Es gibt keine feste Reihenfolge, am Ende kommt eine Auswertung.
+- **Büro-Einsatz (Hauptspiel):** Ein Firmengebäude mit drei Etagen in der Ego-Perspektive. Plötzlich riecht es verbrannt. Finde den Brand, warne alle, ruf die 112, hol den passenden Feuerlöscher und lösch das Feuer – mit dem Ausgang im Rücken und ohne in den Rauch zu laufen. Es gibt keine feste Reihenfolge, am Ende kommt eine Auswertung.
 - **Stadt-Einsatz (Extra, Ordner `stadt/`):** Von oben gesehen durch eine kleine Stadt laufen und Brände mit dem passenden Löscher löschen.
 
 ## Spiel starten
@@ -16,6 +16,7 @@ Ein Spiel von Niclas Rosenmüller und Marvin Sandtel, Klasse Eit25-2, BBS-Lingen
 | | PC | Handy und Tablet |
 | --- | --- | --- |
 | Laufen | W A S D oder Pfeiltasten | Steuerkreuz links |
+| Sprinten | Shift gedrückt halten | Steuerkreuz ganz an den Rand |
 | Umsehen | Maus (einmal ins Bild klicken), ← → drehen | rechts übers Bild wischen |
 | Benutzen (Löscher nehmen, Tür, Hausalarm, Fluchtplan, Kollegen warnen, Deckel) | E | Knopf „Benutzen“ |
 | Sprühen | Leertaste oder linke Maustaste halten | Knopf „Sprühen“ halten |
@@ -28,22 +29,36 @@ Wenn man auf etwas schaut, das man benutzen kann, steht unter dem Fadenkreuz, wa
 
 Die Steuerung steht vor dem Spiel im Startfenster, im Pausenmenü und im Hauptmenü. Alle drei Tabellen entstehen aus `STEUERUNG` in `daten.js`; am PC wird die PC-Spalte gezeigt, am Handy die Handy-Spalte. Wird die Maus mit Esc freigegeben (oder wechselt man das Fenster), hält das Spiel automatisch an.
 
+## Das Gebäude
+
+| Etage | Räume | Was brennen kann |
+| --- | --- | --- |
+| Erdgeschoss | Kantine, Großküche, Werkstatt, Empfang mit Haupteingang, Lager | Fritteuse (F), Lackdosen (B), Kartons (A) |
+| 1. Obergeschoss | Büro A, B und C, Serverraum, Besprechung, Druckerraum | Serverschrank, Kopierer, Mehrfachsteckdose (Elektro), Papierkorb (A) |
+| 2. Obergeschoss | Großraumbüro, Teeküche, Kopierraum, Besprechungsraum, Archiv | Papierkorb, Kartons (A), Mehrfachsteckdose, Kopierer (Elektro), Pfanne (F) |
+
+- Das **Treppenhaus** verbindet alle Etagen. Wer auf die Treppe läuft, kommt nach kurzer Überblendung auf der Etage darüber oder darunter an. Oben rechts steht immer, auf welcher Etage man ist.
+- **Ausgänge ins Freie:** Haupteingang und Treppenhaus-Ausgang im Erdgeschoss, außerdem auf jeder Etage ein zweiter Rettungsweg am Westende des Flurs (Notausgang bzw. Außentreppe). Wer hinausgeht, ist an der Sammelstelle.
+- **Feuerlöscher hängen bei jedem Einsatz woanders.** Ein Löscher, der zum Brand passt, hängt nie direkt an der Tür des Brandraums. Die Fluchtpläne zeigen immer, wo die Löscher gerade hängen.
+- Man beginnt auf der Etage, auf der es brennt (Kantine, Büro A oder Großraumbüro).
+
 ## So läuft ein Büro-Einsatz ab
 
-Bei jedem Start wird ausgelost, was brennt: ein Papierkorb oder eine Mehrfachsteckdose im Großraumbüro, eine Pfanne auf dem Herd in der Teeküche, der Kopierer oder Kartons im Kopierraum. Nach wenigen Sekunden fängt es an zu qualmen. Was man danach tut, entscheidet man selbst:
+Bei jedem Start wird ausgelost, was brennt (siehe Tabelle oben). Nach wenigen Sekunden fängt es an zu qualmen. Was man danach tut, entscheidet man selbst:
 
-- **Fluchtplan lesen:** An der Wand hängen Flucht- und Rettungspläne mit „Sie befinden sich hier“, Fluchtwegen, Feuerlöschern, Hausalarm und der Adresse der Firma.
+- **Fluchtplan lesen:** An der Wand hängen Flucht- und Rettungspläne mit „Sie befinden sich hier“, Fluchtwegen, Ausgängen, Feuerlöschern, Hausalarm, Adresse und Etage.
 - **Alle warnen:** Hausalarm (blauer Druckknopf) auslösen oder die Kollegen Jana und Tom direkt ansprechen. Gewarnte Kollegen gehen über das Treppenhaus raus. Der Hausalarm ruft **nicht** die Feuerwehr.
-- **Notruf 112:** Das Handy wählt man selbst (110 ist die Polizei). Die Leitstelle fragt nach Ort mit Stockwerk, was brennt, ob Menschen in Gefahr sind und nach Name und Rückrufnummer. Bei ungenauen Antworten fragt sie nach. Sie beendet das Gespräch selbst – wer vorher auflegt, macht einen Fehler. Das Spiel läuft beim Telefonieren weiter.
+- **Notruf 112:** Das Handy wählt man selbst (110 ist die Polizei). Die Leitstelle fragt nach dem Ort mit dem Stockwerk, auf dem es brennt, was brennt, ob Menschen in Gefahr sind und nach Name und Rückrufnummer. Bei ungenauen Antworten fragt sie nach. Sie beendet das Gespräch selbst – wer vorher auflegt, macht einen Fehler. Das Spiel läuft beim Telefonieren weiter.
 - **Löschen:** Löscher von der Wand nehmen, das Etikett zeigt die Brandklassen. Der erste Druck auf „Sprühen“ zieht den Sicherungsstift. Gelöscht wird nur, was man trifft und was in Reichweite ist (CO₂ etwa 2,5 m, Schaum 4 m, Pulver 5 m, Fettbrandlöscher 3 m). Ein Löscher reicht für etwa 12 Sekunden.
 - **Glut und Flammen:** Wer nur in die Flammen sprüht, macht sie kurz kleiner, aber aus der Glut kommen sie wieder (Rückzündung). Man muss auf den Brandherd zielen.
 - **Rauch:** Der Rauch sammelt sich unter der Decke, sinkt mit der Zeit und zieht durch offene Türen in andere Räume. Direkt am Feuer zieht eine Rauchfahne zum gekippten Fenster. Wer im Rauch steht, hustet, sieht schlechter und verliert Gesundheit. Ducken hilft, richtig ist: von der Türseite angreifen, Ausgang im Rücken.
 - **Fettbrand:** Kein Wasser, kein Schaum, kein CO₂. Fettbrandlöscher oder Deckel drauf (solange das Feuer noch klein ist).
 - **Abstand:** Bei Elektro- und Fettbränden mindestens 1 m.
 - **Zu groß:** Ab einer gewissen Größe hilft ein Feuerlöscher kaum noch. Dann: raus, Tür zu, Feuerwehr.
-- **Danach:** Benutzten Löscher abstellen (nicht zurückhängen), Tür zum Brandraum schließen, kein Aufzug, über das Treppenhaus zur Sammelstelle.
+- **CO₂ im kleinen Raum:** Nach dem Löschen im Serverraum sofort raus, CO₂ verdrängt den Sauerstoff.
+- **Danach:** Benutzten Löscher abstellen (nicht zurückhängen), Tür zum Brandraum schließen, kein Aufzug, über das Treppenhaus oder den Notausgang nach draußen zur Sammelstelle.
 
-Das Spiel endet an der Treppe (Sammelstelle), wenn man im Rauch bewusstlos wird oder wenn die Feuerwehr eintrifft, solange man noch im Gebäude ist. Die Feuerwehr kommt im Spiel 150 Sekunden nach dem Notruf (in echt dauert es meist länger).
+Das Spiel endet an einem Ausgang ins Freie (Sammelstelle), wenn man im Rauch bewusstlos wird oder wenn die Feuerwehr eintrifft, solange man noch im Gebäude ist. Die Feuerwehr kommt im Spiel 150 Sekunden nach dem Notruf (in echt dauert es meist länger).
 
 ## Auswertung
 
@@ -76,8 +91,9 @@ So steht es in `daten.js` unter `WIRKUNG`:
 | Brand | Schaum | Pulver (ABC) | CO₂ | Fettbrandlöscher |
 | --- | --- | --- | --- | --- |
 | A – feste Stoffe (Papierkorb, Kartons) | gut | gut | wirkt nicht (Glut bleibt) | gut |
-| F – Speiseöl und -fett (Pfanne) | gefährlich | wirkt nicht | gefährlich | gut (oder Deckel) |
-| Elektrogeräte (Steckdose, Kopierer) | geht (nur mit Abstand, wenn „bis 1000 V“ draufsteht) | geht (beschädigt Elektronik) | gut | geht |
+| B – Flüssigkeiten (Lackdosen) | gut | gut | gut | geht |
+| F – Speiseöl und -fett (Pfanne, Fritteuse) | gefährlich | wirkt nicht | gefährlich | gut (bei der Pfanne auch Deckel) |
+| Elektrogeräte (Steckdose, Kopierer, Serverschrank) | geht (nur mit Abstand, wenn „bis 1000 V“ draufsteht) | geht (beschädigt Elektronik) | gut | geht |
 
 Quellen: ADAC, DGUV und Weka (Brandschutz), Stand 11/2026. Das Spiel vereinfacht: Was ein echter Löscher kann, steht immer auf seinem Etikett. Echte Feuerlöscher sind alle rot, die farbigen Etiketten im Spiel helfen nur beim Unterscheiden.
 
@@ -88,7 +104,7 @@ Quellen: ADAC, DGUV und Weka (Brandschutz), Stand 11/2026. Das Spiel vereinfacht
 | `index.html` | Grundgerüst: Hauptmenü, Spiel (füllt das ganze Fenster), Handy, Fluchtplan, Auswertung |
 | `style.css` | Aussehen: Farben ganz oben, Anpassung für Handy (quer und hoch) und PC |
 | `daten.js` | **Alle Texte und Regeln:** Credits, Firma und Adresse, Meldungen, Löscher, Wirkung, Brände, Notruf-Gespräch, Auswertung, Spielwerte |
-| `karte.js` | **Das Büro:** Grundriss als Buchstaben-Karte, Räume, Dinge an den Wänden, Möbel, Startplatz, Kollegen mit Laufweg, Fluchtwege für den Plan |
+| `karte.js` | **Das Gebäude:** `ETAGEN` mit Grundriss (Buchstaben-Karte), Räumen, Dingen an den Wänden, Löscherplätzen und -vorrat, Möbeln und Fluchtwegen je Etage; Kollegen mit Laufweg |
 | `grafik.js` | 3D-Grafik mit WebGL ohne Bibliothek: Shader, Matrizen, mit Code gemalte Texturen, Quader und Zylinder, Partikel |
 | `welt.js` | Baut aus der Karte das Gebäude: dünne Wände, Fenster, Türen, Aufzug, Treppe, Möbel, Lampen; rechnet das Licht ein; zeichnet Türen, Löscher und Kollegen |
 | `plan.js` | Zeichnet den Flucht- und Rettungsplan aus der Karte |
@@ -110,17 +126,18 @@ Alles steht in `daten.js`, die Erklärungen stehen jeweils darüber. Die drei wi
 
 Wörter in geschweiften Klammern wie `{name}` setzt das Spiel ein, die bitte nicht ändern. Nach dem Speichern im Browser **F5** drücken. Ist etwas kaputt, zeigt das Spiel statt des Menüs einen roten Kasten mit der Stelle.
 
-Neue Brände: in `SZENARIEN` einen Eintrag kopieren und Raum, Ort (x, y, z in Metern), Brandklasse und Texte anpassen. Am Ort sollte auch ein passendes Möbelstück stehen (`MOEBEL` in `karte.js`).
+Neue Brände: in `SZENARIEN` einen Eintrag kopieren und Etage, Raum, Ort (x, y, z in Metern), Brandklasse und Texte anpassen. Am Ort sollte auch ein passendes Möbelstück stehen (`moebel` der Etage in `karte.js`). Wo man beim Zufallseinsatz startet, steht in `STARTPLAETZE`.
 
-## Das Büro ändern
+## Das Gebäude ändern
 
-`karte.js` enthält den Grundriss: jedes Zeichen ist 1 m × 1 m, oben ist Norden. Die Legende steht oben in der Datei (`#` Wand, `=` Fenster, `D` offene Tür, `d` geschlossene Tür, `R` Rauchschutztür, `L` Aufzug, `v` Treppe nach unten).
+`karte.js` enthält für jede Etage in `ETAGEN` den Grundriss: jedes Zeichen ist 1 m × 1 m, oben ist Norden. Die Legende steht oben in der Datei (`#` Wand, `=` Fenster, `D` offene Tür, `d` geschlossene Tür, `R` Rauchschutztür, `L` Aufzug, `^` Treppe nach oben, `v` Treppe nach unten, `A` Ausgang ins Freie).
 
-- Alle Zeilen müssen gleich lang sein.
-- Räume (`RAEUME`) bekommen Namen und Bodenbelag. Rauch wird pro Raum berechnet (höchstens 8 Räume).
-- Feuerlöscher, Hausalarm, Fluchtpläne und Notausgang-Schilder stehen in `WANDDINGE` mit Feld und Wandseite (N, S, O, W).
-- Möbel stehen in `MOEBEL` mit Mitte in Metern und Drehung (0, 90, 180, 270 = Blickrichtung der Person, die es benutzt).
-- Der Fluchtplan wird automatisch aus der Karte gezeichnet; die grünen Pfeile stehen in `FLUCHTWEGE`.
+- Alle Zeilen müssen gleich lang sein. Das Treppenhaus muss auf allen Etagen an derselben Stelle liegen.
+- `raeume` bekommen Namen und Bodenbelag. Rauch wird pro Raum berechnet (höchstens 8 Räume pro Etage).
+- Hausalarm, Fluchtpläne und Notausgang-Schilder stehen in `wanddinge` mit Feld und Wandseite (N, S, O, W).
+- `loescherPlaetze` sind alle Stellen, an denen ein Feuerlöscher hängen darf; `loescherVorrat` sind die Löscher, die bei jedem Einsatz zufällig darauf verteilt werden (nicht mehr Löscher als Plätze).
+- `moebel` stehen mit Mitte in Metern und Drehung (0, 90, 180, 270 = Blickrichtung der Person, die es benutzt).
+- Der Fluchtplan wird automatisch aus der Karte gezeichnet; die grünen Pfeile stehen in `fluchtwege`.
 
 ## Technik in Kürze
 

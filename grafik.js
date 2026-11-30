@@ -21,7 +21,7 @@ let progPartikel = null;
 const PH = {};                 // Orte der Variablen im Haupt-Shader
 const PP = {};                 // … im Partikel-Shader
 const TEX = {};                // alle Texturen nach Namen
-const statischeNetze = [];     // { vbo, anzahl, tex, leuchtet }
+
 let bauDaten = {};             // Material → Zahlen der Eckpunkte
 let netzQuader = null;
 let netzZylinder = null;
@@ -731,17 +731,19 @@ function netzAus(zahlen) {
   return { vbo: vbo, anzahl: daten.length / 11 };
 }
 
+// Macht aus allem, was seit dem letzten Aufruf gebaut wurde, Netze (eine Liste pro Etage)
 function baueStatischeNetze() {
-  statischeNetze.length = 0;
+  const netze = [];
   for (const [material, l] of Object.entries(bauDaten)) {
     if (l.length === 0) continue;
     const info = materialInfo(material);
     const netz = netzAus(l);
     netz.tex = info.tex;
     netz.leuchtet = info.leuchtet;
-    statischeNetze.push(netz);
+    netze.push(netz);
   }
   bauDaten = {};
+  return netze;
 }
 
 function einheitsQuaderDaten() {
@@ -818,12 +820,12 @@ function setzeSzenenWerte(w) {
   gl.uniform1f(PP.uDunkel, w.dunkel);
 }
 
-function zeichneStatisch() {
+function zeichneStatisch(netze) {
   benutzeHaupt();
   gl.uniformMatrix4fv(PH.uModell, false, m4());
   gl.uniform3f(PH.uTint, 1, 1, 1);
   gl.uniform1f(PH.uGebacken, 1);
-  for (const netz of statischeNetze) {
+  for (const netz of netze) {
     gl.uniform1f(PH.uLeuchtet, netz.leuchtet ? 1 : 0);
     gl.bindTexture(gl.TEXTURE_2D, TEX[netz.tex]);
     bindeNetz(netz);

@@ -10,7 +10,7 @@
 
 "use strict";
 
-const eingabe = { vor: 0, seit: 0, drehen: 0, blickX: 0, blickY: 0, sprueht: false };
+const eingabe = { vor: 0, seit: 0, drehen: 0, blickX: 0, blickY: 0, sprueht: false, sprint: false };
 const gedrueckteTasten = new Set();
 let steuerkreuz = { x: 0, y: 0 };
 let mausSprueht = false;
@@ -71,10 +71,16 @@ function aktualisiereEingabe() {
   if (t.has("KeyD")) seit += 1;
   if (t.has("ArrowLeft")) drehen -= 1;
   if (t.has("ArrowRight")) drehen += 1;
-  if (vor === 0 && seit === 0) { vor = -steuerkreuz.y; seit = steuerkreuz.x; }
+  let sprint = t.has("ShiftLeft") || t.has("ShiftRight");
+  if (vor === 0 && seit === 0) {
+    vor = -steuerkreuz.y;
+    seit = steuerkreuz.x;
+    if (Math.hypot(steuerkreuz.x, steuerkreuz.y) > 0.95) sprint = true;   // Steuerkreuz ganz am Rand
+  }
   eingabe.vor = vor;
   eingabe.seit = seit;
   eingabe.drehen = drehen;
+  eingabe.sprint = sprint;
   eingabe.sprueht = mausSprueht || tasteSprueht || knopfSprueht;
 }
 
@@ -121,7 +127,7 @@ function verbindeSteuerung() {
       return;
     }
     const code = e.code;
-    if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(code)) {
+    if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"].includes(code)) {
       gedrueckteTasten.add(code);
       e.preventDefault();
     } else if (code === "Space") {

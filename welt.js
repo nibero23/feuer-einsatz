@@ -1,12 +1,14 @@
 /* =====================================================================
    welt.js  –  DAS GEBÄUDE AUS DER KARTE BAUEN
    =====================================================================
-   Liest karte.js und baut daraus die 3D-Welt:
+   Liest karte.js und baut daraus für jede Etage eine eigene 3D-Welt:
    - Wände (20 cm dünn, genau durch die Mitte der Felder), Fenster,
-     Türen, Aufzug, Treppe, Böden und Decken
-   - Möbel, Feuerlöscher, Hausalarm, Fluchtpläne, Notausgang-Schilder
+     Türen, Ausgänge, Aufzug, Treppen, Böden und Decken
+   - Möbel, Hausalarm, Fluchtpläne, Notausgang-Schilder
+   - Plätze für Feuerlöscher (bei jedem Einsatz neu bestückt)
    - Deckenlampen; ihr Licht wird in die Farben eingerechnet
    - Kollisionskästen, damit man nicht durch Wände und Möbel läuft
+   Gezeichnet wird immer nur die Etage, auf der man gerade ist („W“).
    Außerdem stehen hier die Zeichenfunktionen für alles, was sich
    bewegt: Türen, Feuerlöscher, Kollegen, Topfdeckel.
    ===================================================================== */
@@ -18,12 +20,15 @@ const WAND_HALB = 0.1;
 const TUER_OBEN = 2.1;
 const BODEN_MASS = { teppich: 1, fliesen: 1.6, linoleum: 2, beton: 2 };
 
+let etagen = [];           // alle Etagen
+let W = null;              // die Etage, auf der man gerade ist
+// Abkürzungen auf die aktuelle Etage (werden von setzeAktiveEtage umgestellt)
 let zellen = [];
 let kartenBreite = 0;
 let kartenTiefe = 0;
-let zonen = [];            // Räume: { id, name, x0, z0, x1, z1, flaeche, boden, fenster }
+let zonen = [];            // Räume: { id, name, x0, z0, x1, z1, flaeche, boden, fenster, rauch }
 let tueren = [];
-let halter = [];           // Feuerlöscher an den Wänden
+let halter = [];           // Plätze für Feuerlöscher
 let wandTeile = [];        // Hausalarm, Fluchtplan, Aufzug
 let kollisionen = [];      // feste Kästen { x0, z0, x1, z1 }
 let wandKaesten = {};      // Wandkästen nach Feld (für Sichtprüfung und Licht)
@@ -34,6 +39,7 @@ let weltGebaut = false;
 
 const FARBE = {
   metall:   [0.55, 0.57, 0.6],
+  edelstahl:[0.78, 0.8, 0.83],
   dunkel:   [0.17, 0.17, 0.19],
   schwarz:  [0.07, 0.07, 0.08],
   weiss:    [0.96, 0.96, 0.95],
@@ -49,16 +55,36 @@ function hexFarbe(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+function setzeAktiveEtage(i) {
+  W = etagen[i];
+  zellen = W.zellen;
+  kartenBreite = W.breite;
+  kartenTiefe = W.tiefe;
+  zonen = W.zonen;
+  tueren = W.tueren;
+  halter = W.halter;
+  wandTeile = W.wandTeile;
+  kollisionen = W.kollisionen;
+  wandKaesten = W.wandKaesten;
+  lampen = W.lampen;
+  abgestellt = W.abgestellt;
+}
+
+function etageNachId(id) {
+  return etagen.findIndex(function (e) { return e.id === id; });
+}
+
 
 // ---------------------------------------------------------------------
-// 1. NACHSCHLAGEN
+// 1. NACHSCHLAGEN (immer auf der aktuellen Etage)
 // ---------------------------------------------------------------------
 function zeichenAn(s, z) {
   if (z < 0 || z >= kartenTiefe || s < 0 || s >= kartenBreite) return "";
   return zellen[z][s];
 }
 function istWandZeichen(c) { return c === "#" || c === "=" || c === "L"; }
-function istTuerZeichen(c) { return c === "D" || c === "d" || c === "R"; }
+function istTuerZeichen(c) { return c === "D" || c === "d" || c === "R" || c === "A"; }
+function istTreppe(c) { return c === "v" || c === "^"; }
 
 function zoneAn(x, z) {
   for (let i = 0; i < zonen.length; i++) {
@@ -131,6 +157,21 @@ function platzFrei(x, z, r) {
   return true;
 }
 
+// Wo kommt man an, wenn man über die Treppe auf eine Etage wechselt?
+// Vor der Treppe mit dem Zeichen „zeichen“ (nördlich davon, Blick nach Norden)
+function treppenAnkunft(etagenIndex, zeichen) {
+  const e = etagen[etagenIndex];
+  let x0 = 99, x1 = -1, z0 = 99;
+  e.zellen.forEach(function (zeile, z) {
+    zeile.forEach(function (c, s) {
+      if (c !== zeichen) return;
+      x0 = Math.min(x0, s); x1 = Math.max(x1, s + 1); z0 = Math.min(z0, z);
+    });
+  });
+  if (x1 < 0) return null;
+  return { x: (x0 + x1) / 2, z: z0 - 0.7, blick: 0 };
+}
+
 
 // ---------------------------------------------------------------------
 // 2. LICHT (wird beim Bauen in die Farben eingerechnet)
@@ -151,13 +192,14 @@ function lichtAn(x, y, z, nx, ny, nz) {
       h += 0.6 * (0.25 + 0.75 * lam) / (1 + 0.35 * d2);
     }
     if (zonen[zi].fenster) h += 0.06;
-    if (ny < -0.5) h += 0.14;                                        // Decke: Licht vom Boden zurück
+    if (ny < -0.5) h += 0.14;
   }
-  if (Math.abs(ny) < 0.5 && y < 0.05) h *= 0.78;                   // unten an der Wand
-  if (Math.abs(ny) < 0.5 && y > 2.75) h *= 0.9;                    // oben an der Wand
-  if (ny > 0.5 && y < 0.05 && wandKastenAn(x, z, 0.06)) h *= 0.75;  // Boden an der Wand
-  if (ny < -0.5 && y > 2.7 && wandKastenAn(x, z, 0.06)) h *= 0.82; // Decke an der Wand
-  if (y < -0.01) h *= Math.max(0.18, 1 + y * 0.45);                 // Treppe nach unten
+  if (Math.abs(ny) < 0.5 && y < 0.05) h *= 0.78;
+  if (Math.abs(ny) < 0.5 && y > 2.75) h *= 0.9;
+  if (ny > 0.5 && y < 0.05 && wandKastenAn(x, z, 0.06)) h *= 0.75;
+  if (ny < -0.5 && y > 2.7 && wandKastenAn(x, z, 0.06)) h *= 0.82;
+  if (y < -0.01) h *= Math.max(0.18, 1 + y * 0.45);
+  if (y > WAND_HOEHE + 0.05) h *= 0.35;
   return Math.min(h, 1.08);
 }
 
@@ -176,7 +218,6 @@ function merkeWandKasten(k) {
   }
 }
 
-// Ein Stück Wand: zeichnen, Kollision merken, Fußleiste
 function wandStueck(x0, y0, z0, x1, y1, z1, mitLeiste, ohne, baender) {
   bauQuader("wand", x0, y0, z0, x1, y1, z1, [1, 1, 1], { uvMass: 2, baender: baender || 3, ohne: ohne === undefined ? "ou" : ohne });
   if (y0 < 0.5) merkeWandKasten({ x0: x0, z0: z0, x1: x1, z1: z1 });
@@ -187,24 +228,23 @@ function baueWand(s, z) {
   const c = zeichenAn(s, z);
   const cx = s + 0.5, cz = z + 0.5, h = WAND_HALB, H = WAND_HOEHE;
   const verbunden = function (a, b) { const k = zeichenAn(a, b); return istWandZeichen(k) || istTuerZeichen(k); };
-  const N = verbunden(s, z - 1), S = verbunden(s, z + 1), W = verbunden(s - 1, z), O = verbunden(s + 1, z);
+  const N = verbunden(s, z - 1), S = verbunden(s, z + 1), Wst = verbunden(s - 1, z), O = verbunden(s + 1, z);
   if (c === "=") {
-    baueFenster(s, z, W || O);
+    baueFenster(s, z, Wst || O);
     return;
   }
-  if (W && O && !N && !S) {
+  if (Wst && O && !N && !S) {
     wandStueck(s, 0, cz - h, s + 1, H, cz + h, true);
-  } else if (N && S && !W && !O) {
+  } else if (N && S && !Wst && !O) {
     wandStueck(cx - h, 0, z, cx + h, H, z + 1, true);
   } else {
     wandStueck(cx - h, 0, cz - h, cx + h, H, cz + h, true);
     if (N) wandStueck(cx - h, 0, z, cx + h, H, cz - h, true);
     if (S) wandStueck(cx - h, 0, cz + h, cx + h, H, z + 1, true);
-    if (W) wandStueck(s, 0, cz - h, cx - h, H, cz + h, true);
+    if (Wst) wandStueck(s, 0, cz - h, cx - h, H, cz + h, true);
     if (O) wandStueck(cx + h, 0, cz - h, s + 1, H, cz + h, true);
   }
   if (c === "L") {
-    // Aufzugtür auf der Seite, wo Boden ist
     for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
       const nachbar = zeichenAn(s + dx, z + dz);
       if (nachbar === "" || istWandZeichen(nachbar)) continue;
@@ -228,11 +268,10 @@ function baueFenster(s, z, waagerecht) {
   }
   const seiten = waagerecht ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]];
   for (const [dx, dz] of seiten) {
-    if (zoneAn(cx + dx * 0.6, cz + dz * 0.6) < 0) continue;   // nur zur Raumseite
+    if (zoneAn(cx + dx * 0.6, cz + dz * 0.6) < 0) continue;
     const n = [dx, 0, dz];
     bauBild("fenster", cx + dx * 0.002, 1.6, cz + dz * 0.002, n, 1.0, 1.4, [1, 1, 1], [u0, 0.08, u0 + 0.2, 0.95]);
-    const flaeche = waagerecht ? cz + dz * h : cx + dx * h;   // Wandoberfläche zum Raum
-    // Rahmen (oben, unten, links, rechts)
+    const flaeche = waagerecht ? cz + dz * h : cx + dx * h;
     const rahmen = function (a0, y0, a1, y1, t0, t1) {
       if (waagerecht) bauQuader("weiss", a0, y0, Math.min(t0, t1), a1, y1, Math.max(t0, t1), FARBE.weiss);
       else bauQuader("weiss", Math.min(t0, t1), y0, a0, Math.max(t0, t1), y1, a1, FARBE.weiss);
@@ -245,7 +284,6 @@ function baueFenster(s, z, waagerecht) {
     rahmen(a0, 0.9, a0 + 0.05, 2.3, t0, t1);
     rahmen(a0 + 0.95, 0.9, a0 + 1, 2.3, t0, t1);
     rahmen(a0 + 0.47, 0.96, a0 + 0.53, 2.24, t0, t1);
-    // Fensterbank und Heizkörper
     const r = waagerecht ? dz : dx;
     rahmen(a0 + 0.02, 0.88, a0 + 0.98, 0.92, flaeche, flaeche + r * 0.17);
     if (waagerecht) bauQuader("weiss", a0 + 0.12, 0.16, Math.min(flaeche + r * 0.04, flaeche + r * 0.12), a0 + 0.88, 0.72, Math.max(flaeche + r * 0.04, flaeche + r * 0.12), [0.95, 0.95, 0.94]);
@@ -256,7 +294,7 @@ function baueFenster(s, z, waagerecht) {
 function baueTuer(s, z) {
   const c = zeichenAn(s, z);
   const cx = s + 0.5, cz = z + 0.5, h = WAND_HALB;
-  const waagerecht = istWandZeichen(zeichenAn(s - 1, z)) || istWandZeichen(zeichenAn(s + 1, z));
+  const waagerecht = istWandZeichen(zeichenAn(s - 1, z)) || istWandZeichen(zeichenAn(s + 1, z)) || zeichenAn(s - 1, z) === "A" || zeichenAn(s + 1, z) === "A";
   let t;
   if (waagerecht) {
     wandStueck(s, TUER_OBEN, cz - h, s + 1, WAND_HOEHE, cz + h, false, "o", 1);
@@ -265,6 +303,7 @@ function baueTuer(s, z) {
     bauQuader("weiss", s, 2.04, cz - 0.12, s + 1, TUER_OBEN, cz + 0.12, FARBE.zarge);
     kollisionen.push({ x0: s, z0: cz - 0.12, x1: s + 0.06, z1: cz + 0.12 }, { x0: s + 0.94, z0: cz - 0.12, x1: s + 1, z1: cz + 0.12 });
     const a = zoneAn(cx, cz - 0.6), b = zoneAn(cx, cz + 0.6);
+    if (c === "A") { baueAusgang(cx, cz, a >= 0 ? [0, 1] : [0, -1], true); return; }
     const nachNorden = b >= 0 && zonen[b].id === "flur";
     t = { s: s, z: z, art: c, zoneA: a, zoneB: b, mitte: [cx, cz], scharnier: [s + 0.06, cz], zu: 0, auf: nachNorden ? -Math.PI / 2 : Math.PI / 2 };
   } else {
@@ -274,6 +313,7 @@ function baueTuer(s, z) {
     bauQuader("weiss", cx - 0.12, 2.04, z, cx + 0.12, TUER_OBEN, z + 1, FARBE.zarge);
     kollisionen.push({ x0: cx - 0.12, z0: z, x1: cx + 0.12, z1: z + 0.06 }, { x0: cx - 0.12, z0: z + 0.94, x1: cx + 0.12, z1: z + 1 });
     const a = zoneAn(cx - 0.6, cz), b = zoneAn(cx + 0.6, cz);
+    if (c === "A") { baueAusgang(cx, cz, a >= 0 ? [1, 0] : [-1, 0], false); return; }
     const nachWesten = b >= 0 && zonen[b].id === "flur";
     t = { s: s, z: z, art: c, zoneA: a, zoneB: b, mitte: [cx, cz], scharnier: [cx, z + 0.06], zu: Math.PI / 2, auf: nachWesten ? Math.PI : 0 };
   }
@@ -285,31 +325,65 @@ function baueTuer(s, z) {
   tueren.push(t);
 }
 
-function baueTreppe() {
+// Ausgang ins Freie: Türrahmen ohne Blatt, dahinter heller Ausblick nach draußen.
+// raus = Richtung nach draußen [dx, dz]
+function baueAusgang(cx, cz, raus, waagerecht) {
+  const fx = cx + raus[0] * 0.45, fz = cz + raus[1] * 0.45;
+  const n = [-raus[0], 0, -raus[1]];
+  bauBild("fenster", fx, 1.02, fz, n, 0.88, 2.04, [1, 1, 1], [0.3, 0.35, 0.5, 1]);
+  // Laibung (Seiten der Öffnung zum Freien hin)
+  if (waagerecht) {
+    bauQuader("weiss", cx - 0.5, 0, Math.min(cz, fz), cx - 0.44, TUER_OBEN, Math.max(cz, fz), FARBE.zarge);
+    bauQuader("weiss", cx + 0.44, 0, Math.min(cz, fz), cx + 0.5, TUER_OBEN, Math.max(cz, fz), FARBE.zarge);
+  } else {
+    bauQuader("weiss", Math.min(cx, fx), 0, cz - 0.5, Math.max(cx, fx), TUER_OBEN, cz - 0.44, FARBE.zarge);
+    bauQuader("weiss", Math.min(cx, fx), 0, cz + 0.44, Math.max(cx, fx), TUER_OBEN, cz + 0.5, FARBE.zarge);
+  }
+  bauQuader("weiss", cx - 0.45, 0, cz - 0.45, cx + 0.45, 0.01, cz + 0.45, [0.55, 0.55, 0.57], { ohne: "u" });
+}
+
+function baueTreppen() {
   const ersteZeile = {};
   for (let z = 0; z < kartenTiefe; z++) {
     for (let s = 0; s < kartenBreite; s++) {
-      if (zeichenAn(s, z) === "v" && ersteZeile[s] === undefined) ersteZeile[s] = z;
+      const c = zeichenAn(s, z);
+      if (istTreppe(c) && ersteZeile[s] === undefined) ersteZeile[s] = z;
     }
   }
+  const grau = [0.85, 0.85, 0.85], gelaender = [0.7, 0.72, 0.75];
   for (let z = 0; z < kartenTiefe; z++) {
     for (let s = 0; s < kartenBreite; s++) {
-      if (zeichenAn(s, z) !== "v") continue;
+      const c = zeichenAn(s, z);
+      if (!istTreppe(c)) continue;
       const k = z - ersteZeile[s];
+      const runter = c === "v";
       for (let i = 0; i < 3; i++) {
-        const oben = -0.17 * (3 * k + i + 1);
-        bauQuader("beton", s, -2.4, z + i / 3, s + 1, oben, z + (i + 1) / 3, [0.95, 0.95, 0.95], { uvMass: 2, ohne: "u" });
-        bauQuader("weiss", s, oben, z + i / 3, s + 1, oben + 0.012, z + i / 3 + 0.04, [0.3, 0.3, 0.3]);   // Stufenkante
+        const hoehe = 0.17 * (3 * k + i + 1);
+        if (runter) {
+          bauQuader("beton", s, -2.4, z + i / 3, s + 1, -hoehe, z + (i + 1) / 3, [0.95, 0.95, 0.95], { uvMass: 2, ohne: "u" });
+          bauQuader("weiss", s, -hoehe, z + i / 3, s + 1, -hoehe + 0.012, z + i / 3 + 0.04, [0.3, 0.3, 0.3]);
+        } else {
+          bauQuader("beton", s, 0, z + i / 3, s + 1, hoehe, z + (i + 1) / 3, [0.95, 0.95, 0.95], { uvMass: 2, ohne: "u" });
+          bauQuader("weiss", s, hoehe, z + i / 3, s + 1, hoehe + 0.012, z + i / 3 + 0.04, [0.3, 0.3, 0.3]);
+        }
       }
-      // Seitenwände des Treppenlochs
-      if (zeichenAn(s - 1, z) !== "v") bauSenkrecht("beton", s, z + 1, s, z, -2.4, 0, [1, 0, 0], [0.85, 0.85, 0.85], 2, 2);
-      if (zeichenAn(s + 1, z) !== "v") bauSenkrecht("beton", s + 1, z, s + 1, z + 1, -2.4, 0, [-1, 0, 0], [0.85, 0.85, 0.85], 2, 2);
-      if (zeichenAn(s, z + 1) !== "v") bauSenkrecht("beton", s + 1, z + 1, s, z + 1, -2.4, 0, [0, 0, -1], [0.85, 0.85, 0.85], 2, 2);
-      // Geländer an der Westkante
-      if (zeichenAn(s - 1, z) !== "v" && !istWandZeichen(zeichenAn(s - 1, z))) {
-        for (let p = 0; p < 3; p++) bauQuader("metall", s - 0.03, 0, z + p * 0.33 + 0.05, s + 0.03, 0.95, z + p * 0.33 + 0.09, [0.7, 0.72, 0.75]);
-        bauQuader("metall", s - 0.04, 0.95, z, s + 0.04, 1.0, z + 1, [0.7, 0.72, 0.75]);
-        kollisionen.push({ x0: s - 0.05, z0: z, x1: s + 0.05, z1: z + 1 });
+      if (runter) {
+        if (zeichenAn(s - 1, z) !== "v") bauSenkrecht("beton", s, z + 1, s, z, -2.4, 0, [1, 0, 0], grau, 2, 2);
+        if (zeichenAn(s + 1, z) !== "v") bauSenkrecht("beton", s + 1, z, s + 1, z + 1, -2.4, 0, [-1, 0, 0], grau, 2, 2);
+        if (zeichenAn(s, z + 1) !== "v") bauSenkrecht("beton", s + 1, z + 1, s, z + 1, -2.4, 0, [0, 0, -1], grau, 2, 2);
+      } else {
+        // Über der Treppe nach oben: Öffnung in der Decke
+        bauQuader("weiss", s, WAND_HOEHE, z, s + 1, WAND_HOEHE + 1.6, z + 1, [0.5, 0.5, 0.5], { ohne: "u" });
+      }
+      // Geländer an Kanten zu normalem Boden oder zur anderen Treppe
+      for (const dx of [-1, 1]) {
+        const n = zeichenAn(s + dx, z);
+        if (n === c || istWandZeichen(n) || n === "") continue;
+        if (dx === -1 && n === "^") continue;      // zwischen zwei Treppen nur ein Geländer
+        const gx = dx === -1 ? s : s + 1;
+        for (let p = 0; p < 3; p++) bauQuader("metall", gx - 0.03, 0, z + p * 0.33 + 0.05, gx + 0.03, runter ? 0.95 : 0.95 + 0.17 * (3 * k + p), z + p * 0.33 + 0.09, gelaender);
+        bauQuader("metall", gx - 0.04, 0.95, z, gx + 0.04, 1.0, z + 1, gelaender);
+        kollisionen.push({ x0: gx - 0.05, z0: z, x1: gx + 0.05, z1: z + 1 });
       }
     }
   }
@@ -322,27 +396,22 @@ function wandKasten(fx, fz, nx, nz, breite, y0, y1, tiefe, material, farbe) {
   bauQuader(material, Math.min(fx, ex) - ax, y0, Math.min(fz, ez) - az, Math.max(fx, ex) + ax, y1, Math.max(fz, ez) + az, farbe);
 }
 
-function baueWandDinge() {
-  const SEITEN = { N: [0, -1], S: [0, 1], W: [-1, 0], O: [1, 0] };
+const SEITEN = { N: [0, -1], S: [0, 1], W: [-1, 0], O: [1, 0] };
+
+function baueWandDinge(daten) {
   let planNummer = 0;
-  for (const d of WANDDINGE) {
+  for (const d of daten.wanddinge) {
     const [nx, nz] = SEITEN[d.seite];
     const fx = d.x + 0.5 + nx * WAND_HALB, fz = d.z + 0.5 + nz * WAND_HALB;
     const n = [nx, 0, nz];
-    if (d.art === "loescher") {
-      halter.push({ art: d.loescher, x: fx + nx * 0.1, z: fz + nz * 0.1, n: [nx, nz], loescher: null });
-      wandKasten(fx, fz, nx, nz, 0.08, 1.02, 1.12, 0.05, "weiss", FARBE.dunkel);
-      bauBild("schild_loescher", fx + nx * 0.004, 1.86, fz + nz * 0.004, n, 0.22, 0.22);
-    } else if (d.art === "alarm") {
+    if (d.art === "alarm") {
       wandKasten(fx, fz, nx, nz, 0.13, 1.33, 1.46, 0.05, "weiss", [0.08, 0.36, 0.75]);
       bauBild("hausalarm", fx + nx * 0.0505, 1.395, fz + nz * 0.0505, n, 0.125, 0.125);
       wandTeile.push({ art: "alarm", x: fx + nx * 0.05, y: 1.4, z: fz + nz * 0.05, n: [nx, nz] });
     } else if (d.art === "plan") {
       const standort = [fx + nx * 0.7, fz + nz * 0.7];
-      const name = "plan_" + planNummer++;
-      const leinwand = neueLeinwand(512, 512);
-      zeichnePlan(leinwand.getContext("2d"), 512, 384, standort);
-      texturAus(name, leinwand, false);
+      const name = "plan_" + daten.id + "_" + planNummer++;
+      W.plaene.push({ name: name, standort: standort });
       wandKasten(fx, fz, nx, nz, 0.66, 1.25, 1.75, 0.015, "weiss", [0.97, 0.97, 0.97]);
       bauBild(name, fx + nx * 0.017, 1.5, fz + nz * 0.017, n, 0.62, 0.465, [1, 1, 1], [0, 0, 1, 0.75]);
       wandTeile.push({ art: "plan", x: fx + nx * 0.02, y: 1.5, z: fz + nz * 0.02, n: [nx, nz], standort: standort });
@@ -350,6 +419,11 @@ function baueWandDinge() {
       wandKasten(fx, fz, nx, nz, 0.42, 2.17, 2.41, 0.03, "weiss", [0.9, 0.9, 0.9]);
       bauBild("ausgang_" + (d.pfeil || "gerade"), fx + nx * 0.032, 2.29, fz + nz * 0.032, n, 0.4, 0.2);
     }
+  }
+  for (const p of daten.loescherPlaetze) {
+    const [nx, nz] = SEITEN[p.seite];
+    const fx = p.x + 0.5 + nx * WAND_HALB, fz = p.z + 0.5 + nz * WAND_HALB;
+    halter.push({ x: fx + nx * 0.1, z: fz + nz * 0.1, wand: [fx, fz], n: [nx, nz], art: null, loescher: null, bestueckt: false });
   }
 }
 
@@ -391,6 +465,12 @@ function baueMoebelStueck(m, zufall) {
     teil("weiss", v, 0, 0.56, 0.05, 0.05, 0.09, FARBE.dunkel);
     teil("weiss", v, 0, 0.05, 0.56, 0.05, 0.09, FARBE.dunkel);
   }
+  function einfacherStuhl(vor, rechts, blickNachVorn, farbe) {
+    const s = blickNachVorn ? 1 : -1;
+    teil("stoff", vor, rechts, 0.44, 0.44, 0.44, 0.48, farbe);
+    teil("stoff", vor - 0.2 * s, rechts, 0.42, 0.04, 0.48, 0.9, farbe);
+    for (const [a, b] of [[-0.19, -0.19], [-0.19, 0.19], [0.19, -0.19], [0.19, 0.19]]) teil("weiss", vor + a, rechts + b, 0.03, 0.03, 0, 0.44, FARBE.metall);
+  }
   function unterschrank(L, oberschrank) {
     stoss(teil("weiss", 0, 0, L, 0.6, 0.1, 0.86, FARBE.weiss));
     teil("weiss", 0.03, 0, L, 0.54, 0, 0.1, [0.3, 0.3, 0.31]);
@@ -426,10 +506,17 @@ function baueMoebelStueck(m, zufall) {
       buerostuhl(-0.75);
       break;
     case "stuhl":
-      teil("stoff", 0, 0, 0.44, 0.44, 0.44, 0.48, [0.33, 0.4, 0.5]);
-      teil("stoff", -0.2, 0, 0.42, 0.04, 0.48, 0.9, [0.33, 0.4, 0.5]);
-      for (const [a, b] of [[-0.19, -0.19], [-0.19, 0.19], [0.19, -0.19], [0.19, 0.19]]) teil("weiss", a, b, 0.03, 0.03, 0, 0.44, FARBE.metall);
+      einfacherStuhl(0, 0, true, [0.33, 0.4, 0.5]);
       break;
+    case "stuhlreihe": {
+      // vier Stühle um einen Tisch (1,6 × 0,8 m): zwei im Norden, zwei im Süden
+      const farbe = [0.55, 0.22, 0.18];
+      for (const b of [-0.4, 0.4]) {
+        einfacherStuhl(0.65, b, false, farbe);
+        einfacherStuhl(-0.65, b, true, farbe);
+      }
+      break;
+    }
     case "schrank":
       stoss(teil("weiss", 0, 0, 0.8, 0.42, 0, 1.2, FARBE.hellgrau));
       for (const y of [0.4, 0.8]) teil("weiss", -0.211, 0, 0.78, 0.004, y - 0.005, y + 0.005, FARBE.dunkel);
@@ -520,6 +607,56 @@ function baueMoebelStueck(m, zufall) {
       teil("weiss", -0.401, 0, 0.56, 0.004, 0.05, 1.95, [0.2, 0.2, 0.22]);
       for (let i = 0; i < 8; i++) teil("led", -0.405, -0.2 + (i % 4) * 0.04, 0.012, 0.004, 0.9 + Math.floor(i / 4) * 0.3, 0.91 + Math.floor(i / 4) * 0.3, i % 3 === 0 ? [1, 0.7, 0.1] : [0.2, 1, 0.35]);
       break;
+    case "edelstahl": {
+      const L = m.laenge || 1.2;
+      stoss(teil("metall", 0, 0, L, 0.7, 0.86, 0.9, FARBE.edelstahl));
+      teil("metall", 0, 0, L - 0.06, 0.64, 0.14, 0.17, FARBE.edelstahl);
+      for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) teil("metall", a * 0.3, b * (L / 2 - 0.04), 0.04, 0.04, 0, 0.86, FARBE.edelstahl);
+      if (!m.insel) teil("metall", 0.34, 0, L, 0.02, 0.9, 1.05, FARBE.edelstahl);
+      break;
+    }
+    case "fritteuse":
+      stoss(teil("metall", 0, 0, 0.6, 0.7, 0, 0.86, FARBE.edelstahl));
+      teil("metall", 0, 0, 0.6, 0.7, 0.86, 0.9, [0.68, 0.7, 0.73], { ohne: "o" });
+      oben("weiss", 0.02, 0, 0.46, 0.5, 0.88);
+      teil("weiss", 0.02, 0, 0.44, 0.48, 0.86, 0.885, [0.5, 0.37, 0.1]);
+      teil("weiss", -0.33, 0, 0.5, 0.01, 0.55, 0.75, FARBE.dunkel);
+      teil("metall", -0.2, 0, 0.04, 0.3, 0.9, 1.0, FARBE.dunkel);
+      break;
+    case "werkbank":
+      stoss(teil("holz", 0, 0, 2.0, 0.7, 0.86, 0.92, [0.75, 0.62, 0.45]));
+      for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) teil("metall", a * 0.3, b * 0.95, 0.05, 0.05, 0, 0.86, [0.25, 0.35, 0.55]);
+      teil("metall", 0, 0, 1.9, 0.6, 0.2, 0.24, [0.25, 0.35, 0.55]);
+      teil("metall", -0.2, 0.75, 0.18, 0.14, 0.92, 1.05, [0.2, 0.3, 0.5]);
+      teil("weiss", 0.33, 0, 1.9, 0.02, 0.92, 1.8, [0.55, 0.5, 0.42]);
+      teil("weiss", 0.1, -0.5, 0.3, 0.12, 0.92, 0.96, [0.8, 0.15, 0.1]);
+      break;
+    case "lackdosen": {
+      stoss(teil("holz", 0, 0, 0.8, 0.6, 0, 0.12, [0.72, 0.58, 0.4]));
+      const farben = [[0.8, 0.15, 0.12], [0.15, 0.35, 0.75], [0.95, 0.75, 0.1], [0.2, 0.55, 0.25], [0.9, 0.9, 0.9], [0.3, 0.3, 0.32]];
+      let i = 0;
+      for (const a of [-0.2, 0, 0.2]) {
+        for (const b of [-0.13, 0.13]) {
+          const [cx, cz] = ort(b, a);
+          bauZylinder("metall", cx, cz, 0.085, 0.12, 0.32, [0.75, 0.76, 0.78], 14);
+          bauZylinder("weiss", cx, cz, 0.087, 0.18, 0.28, farben[i++ % farben.length], 14);
+        }
+      }
+      break;
+    }
+    case "empfang":
+      stoss(teil("holz", 0, 0, 1.8, 0.6, 0, 1.1, [0.85, 0.75, 0.6]));
+      teil("weiss", 0, 0, 1.84, 0.64, 1.08, 1.12, [0.95, 0.95, 0.94]);
+      teil("weiss", 0.2, -0.3, 0.5, 0.04, 1.12, 1.45, FARBE.schwarz);
+      teil("weiss", -0.32, 0.5, 0.2, 0.01, 0.4, 0.8, [0.15, 0.4, 0.75]);
+      break;
+    case "sofa":
+      stoss(teil("stoff", 0, 0, 1.8, 0.8, 0.12, 0.42, [0.3, 0.45, 0.55]));
+      teil("stoff", -0.32, 0, 1.8, 0.16, 0.42, 0.85, [0.3, 0.45, 0.55]);
+      teil("stoff", 0, -0.82, 0.16, 0.8, 0.42, 0.62, [0.3, 0.45, 0.55]);
+      teil("stoff", 0, 0.82, 0.16, 0.8, 0.42, 0.62, [0.3, 0.45, 0.55]);
+      teil("weiss", 0, 0, 1.7, 0.7, 0, 0.12, FARBE.dunkel);
+      break;
   }
 }
 
@@ -527,37 +664,41 @@ function baueMoebelStueck(m, zufall) {
 // ---------------------------------------------------------------------
 // 5. ALLES ZUSAMMEN BAUEN (einmal) UND ZURÜCKSETZEN (jede Runde)
 // ---------------------------------------------------------------------
-function baueWelt() {
-  zellen = KARTE.map(function (zeile) { return [...zeile]; });
-  kartenTiefe = zellen.length;
-  kartenBreite = zellen[0].length;
+function baueEtage(i, daten) {
+  const e = {
+    idx: i, id: daten.id, name: daten.name, kurz: daten.kurz, daten: daten,
+    zellen: daten.karte.map(function (zeile) { return [...zeile]; }),
+    breite: daten.karte[0].length, tiefe: daten.karte.length,
+    zonen: [], tueren: [], halter: [], wandTeile: [], kollisionen: [], wandKaesten: {}, lampen: [],
+    abgestellt: [], plaene: [], netze: [],
+  };
+  etagen[i] = e;
+  setzeAktiveEtage(i);
 
-  zonen = RAEUME.map(function (r) {
-    return {
-      id: r.id, name: r.name, boden: r.boden,
+  for (const r of daten.raeume) {
+    const q = {
+      id: r.id, name: r.name, boden: r.boden, etage: i,
       x0: r.von[0] - 0.4, z0: r.von[1] - 0.4, x1: r.bis[0] + 1.4, z1: r.bis[1] + 1.4,
       flaeche: (r.bis[0] - r.von[0] + 1) * (r.bis[1] - r.von[1] + 1),
-      fenster: false,
+      fenster: false, rauch: { volumen: 0, dicke: 0, unten: WAND_HOEHE, dichte: 0 },
     };
-  });
-  zonen.forEach(function (q, i) {
-    const r = RAEUME[i];
     for (let z = r.von[1] - 1; z <= r.bis[1] + 1; z++) {
       for (let s = r.von[0] - 1; s <= r.bis[0] + 1; s++) if (zeichenAn(s, z) === "=") q.fenster = true;
     }
-  });
+    zonen.push(q);
+  }
 
   // Lampen im Raster von etwa 3 m
-  lampen = [];
-  zonen.forEach(function (q, i) {
-    const r = RAEUME[i];
+  zonen.forEach(function (q, zi) {
+    const r = daten.raeume[zi];
     const b = r.bis[0] - r.von[0] + 1, t = r.bis[1] - r.von[1] + 1;
     const nx = Math.max(1, Math.round(b / 3.2)), nz = Math.max(1, Math.round(t / 3.2));
     for (let a = 0; a < nx; a++) {
       for (let c = 0; c < nz; c++) {
         const x = r.von[0] + (a + 0.5) * b / nx, z = r.von[1] + (c + 0.5) * t / nz;
-        if (istWandZeichen(zeichenAn(Math.floor(x), Math.floor(z))) || zeichenAn(Math.floor(x), Math.floor(z)) === "v") continue;
-        lampen.push({ x: x, z: z, zone: i });
+        const zeichen = zeichenAn(Math.floor(x), Math.floor(z));
+        if (istWandZeichen(zeichen) || istTreppe(zeichen)) continue;
+        lampen.push({ x: x, z: z, zone: zi });
         bauWaagerecht("lampe", x - 0.31, z - 0.31, x + 0.31, z + 0.31, WAND_HOEHE - 0.01, false, [1, 1, 0.97], 1);
         bauQuader("weiss", x - 0.33, WAND_HOEHE - 0.012, z - 0.33, x + 0.33, WAND_HOEHE, z + 0.33, [0.85, 0.85, 0.85], { ohne: "o" });
       }
@@ -573,13 +714,12 @@ function baueWelt() {
         const zi = zoneAn(x0 + 0.25, z0 + 0.25);
         const boden = zi >= 0 ? zonen[zi].boden : (istTuerZeichen(c) ? "linoleum" : null);
         if (!boden) continue;
-        if (c !== "v") bauWaagerecht(boden, x0, z0, x0 + 0.5, z0 + 0.5, 0, true, [1, 1, 1], BODEN_MASS[boden]);
-        bauWaagerecht("decke", x0, z0, x0 + 0.5, z0 + 0.5, WAND_HOEHE, false, [1, 1, 1], 1.25);
+        if (!istTreppe(c)) bauWaagerecht(boden, x0, z0, x0 + 0.5, z0 + 0.5, 0, true, [1, 1, 1], BODEN_MASS[boden]);
+        if (c !== "^") bauWaagerecht("decke", x0, z0, x0 + 0.5, z0 + 0.5, WAND_HOEHE, false, [1, 1, 1], 1.25);
       }
     }
   }
 
-  // Wände, Fenster, Türen
   for (let z = 0; z < kartenTiefe; z++) {
     for (let s = 0; s < kartenBreite; s++) {
       const c = zeichenAn(s, z);
@@ -587,25 +727,83 @@ function baueWelt() {
       else if (istTuerZeichen(c)) baueTuer(s, z);
     }
   }
-  baueTreppe();
-  baueWandDinge();
-  const zufall = zufallMitSaat(2027);
-  for (const m of MOEBEL) baueMoebelStueck(m, zufall);
+  baueTreppen();
+  baueWandDinge(daten);
+  const zufall = zufallMitSaat(2027 + i);
+  for (const m of daten.moebel) baueMoebelStueck(m, zufall);
 
   backeLicht(lichtAn);
-  baueStatischeNetze();
+  e.netze = baueStatischeNetze();
+}
+
+function baueWelt() {
+  etagen = [];
+  ETAGEN.forEach(function (daten, i) { baueEtage(i, daten); });
   weltGebaut = true;
 }
 
-function setzeWeltZurueck() {
-  for (const t of tueren) {
-    t.offen = t.anfangOffen;
-    t.winkel = t.offen ? t.auf : t.zu;
-    t.leerSeit = 0;
+// Feuerlöscher auf die Plätze verteilen. Ein Löscher, der zum Brand passt,
+// hängt nie näher als 4,5 m an einer Tür des Brandraums.
+function verteileLoescher(sz) {
+  const brandEtage = etageNachId(sz.etage);
+  for (const e of etagen) {
+    const ohneTuer = [];
+    if (e.idx === brandEtage) {
+      const zi = e.zonen.findIndex(function (q) { return q.id === sz.raum; });
+      for (const t of e.tueren) if (t.zoneA === zi || t.zoneB === zi) ohneTuer.push(t.mitte);
+    }
+    const passt = function (art) { return WIRKUNG[sz.klasse][art].art === "gut"; };
+    let versuch = 0, plaetze;
+    do {
+      plaetze = mische(e.halter);
+      const vorrat = e.daten.loescherVorrat;
+      let ok = true, passendeDa = 0;
+      for (let i = 0; i < plaetze.length; i++) {
+        const art = i < vorrat.length ? vorrat[i] : null;
+        if (!art || e.idx !== brandEtage) continue;
+        if (passt(art)) {
+          passendeDa++;
+          for (const m of ohneTuer) if (Math.hypot(plaetze[i].x - m[0], plaetze[i].z - m[1]) < 4.5) ok = false;
+        }
+      }
+      if (e.idx === brandEtage && passendeDa === 0) ok = false;
+      if (ok) break;
+    } while (++versuch < 300);
+    e.halter.forEach(function (h) { h.art = null; h.loescher = null; h.bestueckt = false; });
+    plaetze.forEach(function (h, i) {
+      const art = e.daten.loescherVorrat[i];
+      if (!art) return;
+      h.art = art;
+      h.loescher = { art: art, fuellung: 1, gesichert: true, benutzt: false };
+      h.bestueckt = true;
+    });
   }
-  for (const h of halter) h.loescher = { art: h.art, fuellung: 1, gesichert: true, benutzt: false };
-  abgestellt = [];
-  deckel = { x: 15.95, y: 0.902, z: 2.72, aufPfanne: false };
+}
+
+// Fluchtpläne neu zeichnen (zeigen die aktuelle Bestückung)
+function zeichnePlaeneNeu() {
+  for (const e of etagen) {
+    for (const p of e.plaene) {
+      const leinwand = neueLeinwand(512, 512);
+      zeichnePlan(leinwand.getContext("2d"), 512, 384, p.standort, e);
+      texturAus(p.name, leinwand, false);
+    }
+  }
+}
+
+function setzeWeltZurueck(sz) {
+  for (const e of etagen) {
+    for (const t of e.tueren) {
+      t.offen = t.anfangOffen;
+      t.winkel = t.offen ? t.auf : t.zu;
+      t.leerSeit = 0;
+    }
+    e.abgestellt.length = 0;
+    for (const q of e.zonen) q.rauch = { volumen: 0, dicke: 0, unten: WAND_HOEHE, dichte: 0 };
+  }
+  verteileLoescher(sz);
+  zeichnePlaeneNeu();
+  deckel = { etage: etageNachId("og2"), x: 15.95, y: 0.902, z: 2.72, aufPfanne: false };
 }
 
 
@@ -677,7 +875,6 @@ function lichtFuer(x, z) {
 
 function zeichneBeweglicheDinge(kollegen) {
   benutzeHaupt();
-  // Türen
   for (const t of tueren) {
     const licht = lichtFuer(t.mitte[0], t.mitte[1] - 0.6);
     const basis = m4mal(m4verschiebung(t.scharnier[0], 0, t.scharnier[1]), m4gier(t.winkel));
@@ -687,23 +884,30 @@ function zeichneBeweglicheDinge(kollegen) {
     zeichneKasten(basis, 0.8, 0.95, -0.03, 0.83, 1.08, 0.03, FARBE.metall, licht);
     if (rauchtuer) zeichneKasten(basis, 0.05, 1.95, -0.07, 0.5, 2.0, -0.02, [0.3, 0.3, 0.32], licht);
   }
-  // Feuerlöscher an der Wand
+  // Feuerlöscher-Plätze: Halterung und Schild nur, wo ein Löscher hingehört
   for (const h of halter) {
-    if (!h.loescher) continue;
-    const r = Math.atan2(h.n[0], -h.n[1]) + 0.6;
-    zeichneLoescherModell(m4mal(m4verschiebung(h.x, 0.52, h.z), m4gier(r)), h.loescher.art, h.loescher.gesichert, lichtFuer(h.x, h.z));
+    if (!h.bestueckt) continue;
+    const licht = lichtFuer(h.x, h.z);
+    const [fx, fz] = h.wand, [nx, nz] = h.n;
+    const quer = Math.abs(nz) > 0.5;
+    const b = 0.11, tiefe = 0.006;
+    const sx = quer ? b : tiefe, sz = quer ? tiefe : b;
+    zeichneKasten(m4(), fx + nx * tiefe - sx, 1.75, fz + nz * tiefe - sz, fx + nx * tiefe + sx, 1.97, fz + nz * tiefe + sz, [1, 1, 1], licht, "schild_loescher");
+    const hx = quer ? 0.04 : 0.025, hz = quer ? 0.025 : 0.04;
+    zeichneKasten(m4(), fx + nx * 0.025 - hx, 1.02, fz + nz * 0.025 - hz, fx + nx * 0.025 + hx, 1.12, fz + nz * 0.025 + hz, FARBE.dunkel, licht);
+    if (h.loescher) {
+      const r = Math.atan2(h.n[0], -h.n[1]) + 0.6;
+      zeichneLoescherModell(m4mal(m4verschiebung(h.x, 0.52, h.z), m4gier(r)), h.loescher.art, h.loescher.gesichert, licht);
+    }
   }
-  // Abgestellte Löscher
   for (const a of abgestellt) {
     zeichneLoescherModell(m4mal(m4verschiebung(a.x, 0, a.z), m4gier(a.drehung)), a.loescher.art, a.loescher.gesichert, lichtFuer(a.x, a.z));
   }
-  // Topfdeckel
-  if (deckel) {
+  if (deckel && deckel.etage === W.idx) {
     const basis = m4verschiebung(deckel.x, deckel.y, deckel.z);
     const l = lichtFuer(deckel.x + 0.6, deckel.z);
     zeichneRolle(basis, 0, 0, 0, 0.14, 0.014, [0.72, 0.74, 0.77], l);
     zeichneRolle(basis, 0, 0.014, 0, 0.02, 0.05, FARBE.schwarz, l);
   }
-  // Kollegen
-  for (const k of kollegen) if (!k.draussen) zeichneMensch(k, lichtFuer(k.x, k.z));
+  for (const k of kollegen) if (!k.draussen && k.etage === W.idx) zeichneMensch(k, lichtFuer(k.x, k.z));
 }

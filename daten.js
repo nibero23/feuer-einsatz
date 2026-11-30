@@ -32,7 +32,6 @@ const CREDITS = [
 const FIRMA = {
   name: "Muster GmbH",
   adresse: "Musterstraße 12, Musterstadt",
-  etage: "2. Obergeschoss",
   sammelstelle: "Parkplatz vor dem Haupteingang",
 };
 
@@ -110,6 +109,7 @@ const TEXTE = {
 // ---------------------------------------------------------------------
 const STEUERUNG = [
   { was: "Laufen",                          pc: "W A S D oder Pfeiltasten ↑ ↓",                   handy: "Steuerkreuz links" },
+  { was: "Sprinten",                        pc: "Shift gedrückt halten",                           handy: "Steuerkreuz ganz an den Rand" },
   { was: "Umsehen",                         pc: "Maus (einmal ins Bild klicken), Pfeiltasten ← →", handy: "Rechts übers Bild wischen" },
   { was: "Benutzen: Löscher nehmen, Tür, Hausalarm, Fluchtplan, Kollegen warnen", pc: "E", handy: "Knopf „Benutzen“" },
   { was: "Sprühen (gedrückt halten)",       pc: "Leertaste oder linke Maustaste",                  handy: "Knopf „Sprühen“" },
@@ -154,6 +154,8 @@ const MELDUNGEN = {
   handySpruehen:  "Mit dem Handy in der Hand kannst du nicht löschen. Erst auflegen oder Handy weg (H).",
   feuerwehr:      "Du hörst das Martinshorn – die Feuerwehr kommt.",
   vollbrand:      "Der ganze Raum steht in Flammen (Vollbrand)!",
+  etage:          "Treppenhaus – {etage}",
+  co2Raum:        "CO₂ verdrängt den Sauerstoff. Nach dem Löschen in einem kleinen Raum sofort raus und lüften lassen!",
 };
 
 
@@ -221,46 +223,102 @@ const WIRKUNG = {
 
 // ---------------------------------------------------------------------
 // WAS BRENNEN KANN – bei jedem Einsatz wird eins davon ausgelost
-// raum       = in welchem Raum (id aus RAEUME in karte.js)
+// etage      = auf welcher Etage (id aus ETAGEN in karte.js: eg, og1, og2)
+// raum       = in welchem Raum (id aus den Räumen dieser Etage)
 // x, y, z    = Ort des Brandherds in Metern (y = Höhe über dem Boden)
 // groesse    = wie breit der Brandherd ist (Meter)
-// wind       = in diese Richtung zieht der Rauch (zum gekippten Fenster)
+// wind       = in diese Richtung zieht der Rauch (zum gekippten Fenster);
+//              [0, 0] = Raum ohne Fenster, der Rauch steigt nur nach oben
 // deckel     = true: Man kann einen Deckel drauflegen
+// hinweis    = wird nach dem Löschen gezeigt (z. B. bei CO₂ im kleinen Raum)
 // notruf     = was man der Leitstelle sagen sollte
-// kollegeSagt= was Jana sagt, wenn sie den Rauch bemerkt
+// kollegeSagt= was ein Kollege sagt, wenn er den Rauch bemerkt
 // ---------------------------------------------------------------------
 const SZENARIEN = [
+  // ----- 2. Obergeschoss -----
   {
-    id: "papierkorb", name: "Papierkorb", klasse: "A", raum: "buero",
+    id: "papierkorb", name: "Papierkorb", klasse: "A", etage: "og2", raum: "buero",
     x: 10.6, y: 0.25, z: 6.2, groesse: 0.35, wind: [0, -1],
     notruf: "Im Großraumbüro brennt ein Papierkorb, es qualmt stark.",
     kollegeSagt: "Da hinten qualmt es! Bei den Schreibtischen!",
   },
   {
-    id: "steckdose", name: "Mehrfachsteckdose", klasse: "Elektro", raum: "buero",
+    id: "steckdose", name: "Mehrfachsteckdose", klasse: "Elektro", etage: "og2", raum: "buero",
     x: 6.15, y: 0.05, z: 5.75, groesse: 0.3, wind: [0, -1],
     notruf: "Im Großraumbüro brennt eine Mehrfachsteckdose am Boden, es qualmt stark.",
     kollegeSagt: "Riechst du das? Da hinten am Boden qualmt was!",
   },
   {
-    id: "pfanne", name: "Pfanne auf dem Herd", klasse: "F", raum: "kueche",
+    id: "pfanne", name: "Pfanne auf dem Herd", klasse: "F", etage: "og2", raum: "kueche",
     x: 15.95, y: 0.95, z: 3.3, groesse: 0.25, wind: [0, -1], deckel: true,
     notruf: "In der Teeküche brennt Fett in einer Pfanne auf dem Herd.",
     kollegeSagt: "Da kommt Rauch aus der Teeküche! Hat da jemand was auf dem Herd vergessen?",
   },
   {
-    id: "kopierer", name: "Kopierer", klasse: "Elektro", raum: "kopie",
+    id: "kopierer", name: "Kopierer", klasse: "Elektro", etage: "og2", raum: "kopie",
     x: 25.0, y: 0.7, z: 0.93, groesse: 0.4, wind: [0, -1],
     notruf: "Im Kopierraum brennt der Kopierer.",
     kollegeSagt: "Aus dem Kopierraum kommt Rauch!",
   },
   {
-    id: "kartons", name: "Kartons", klasse: "A", raum: "kopie",
+    id: "kartons", name: "Kartons", klasse: "A", etage: "og2", raum: "kopie",
     x: 26.75, y: 0.3, z: 6.5, groesse: 0.45, wind: [0, -1],
     notruf: "Im Kopierraum brennen Kartons mit Papier.",
     kollegeSagt: "Aus dem Kopierraum kommt Rauch!",
   },
+  // ----- 1. Obergeschoss -----
+  {
+    id: "server", name: "Serverschrank", klasse: "Elektro", etage: "og1", raum: "server",
+    x: 16.5, y: 1.0, z: 1.25, groesse: 0.35, wind: [0, 0],
+    hinweis: "co2Raum",
+    notruf: "Im Serverraum brennt ein Serverschrank.",
+    kollegeSagt: "Riechst du das? Das kommt aus dem Serverraum!",
+  },
+  {
+    id: "papierkorb_og1", name: "Papierkorb", klasse: "A", etage: "og1", raum: "buero_b",
+    x: 12.35, y: 0.25, z: 6.2, groesse: 0.35, wind: [0, -1],
+    notruf: "In einem Büro brennt ein Papierkorb, es qualmt stark.",
+    kollegeSagt: "Da drüben in Büro B qualmt es!",
+  },
+  {
+    id: "drucker", name: "Kopierer", klasse: "Elektro", etage: "og1", raum: "drucker",
+    x: 15.5, y: 0.7, z: 13.93, groesse: 0.4, wind: [0, 0],
+    notruf: "Im Druckerraum brennt der Kopierer.",
+    kollegeSagt: "Aus dem Druckerraum kommt Rauch!",
+  },
+  {
+    id: "steckdose_og1", name: "Mehrfachsteckdose", klasse: "Elektro", etage: "og1", raum: "buero_c",
+    x: 6.3, y: 0.05, z: 17.6, groesse: 0.3, wind: [-1, 0],
+    notruf: "In einem Büro brennt eine Mehrfachsteckdose am Boden.",
+    kollegeSagt: "Da unten am Boden qualmt was!",
+  },
+  // ----- Erdgeschoss -----
+  {
+    id: "fritteuse", name: "Fritteuse", klasse: "F", etage: "eg", raum: "kueche",
+    x: 15.5, y: 0.9, z: 0.93, groesse: 0.3, wind: [0, -1],
+    notruf: "In der Großküche brennt das Fett in einer Fritteuse.",
+    kollegeSagt: "Die Fritteuse in der Küche brennt!",
+  },
+  {
+    id: "lackdosen", name: "Lackdosen", klasse: "B", etage: "eg", raum: "werkstatt",
+    x: 24.0, y: 0.2, z: 6.5, groesse: 0.45, wind: [0, -1],
+    notruf: "In der Werkstatt brennen Lackdosen.",
+    kollegeSagt: "In der Werkstatt brennt was! Da stehen doch die Lackdosen!",
+  },
+  {
+    id: "kartons_eg", name: "Kartons", klasse: "A", etage: "eg", raum: "lager",
+    x: 15.0, y: 0.3, z: 18.9, groesse: 0.45, wind: [0, 0],
+    notruf: "Im Lager brennen Kartons.",
+    kollegeSagt: "Aus dem Lager kommt Rauch!",
+  },
 ];
+
+// Startplätze beim Zufallseinsatz: man beginnt auf der Etage, auf der es brennt
+const STARTPLAETZE = {
+  eg:  { x: 6.6, z: 6.9, blick: 0, sitzt: true },     // Kantine, am Tisch
+  og1: { x: 2.6, z: 3.8, blick: 0, sitzt: true },     // Büro A, am Schreibtisch
+  og2: { x: 7.2, z: 3.8, blick: 0, sitzt: true },     // Großraumbüro, am Schreibtisch
+};
 
 
 // ---------------------------------------------------------------------
@@ -285,7 +343,7 @@ const NOTRUF = {
       frage: "Wo genau ist der Notfallort? Ich brauche Straße, Hausnummer, Ort und Stockwerk.",
       antworten: [
         { text: "{firma}, {adresse}, {etage}.", art: "richtig" },
-        { text: "Musterstraße 21 in Musterstadt, im Erdgeschoss.", art: "falsch", folge: "Musterstraße 21, Erdgeschoss, verstanden." },
+        { text: "{firma}, {adresse}, {falscheEtage}.", art: "falsch", folge: "{falscheEtage}, verstanden." },
         { text: "Bei uns in der Firma, im Büro!", art: "unklar", folge: "Das reicht mir nicht. Wie lautet die genaue Adresse mit Stockwerk?" },
       ],
     },
@@ -409,5 +467,6 @@ const SPIELWERTE = {
   feuerwehrSekunden: 150,   // so lange braucht die Feuerwehr nach dem Notruf (im Spiel verkürzt)
   maxSekunden:     420,     // spätestens dann ist der Einsatz vorbei
   tempo:           2.6,     // Meter pro Sekunde beim Gehen
+  tempoSprint:     4.3,     // … beim Sprinten (Shift)
   tempoGeduckt:    1.2,     // … geduckt
 };

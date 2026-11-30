@@ -43,7 +43,6 @@ function meldeEinmal(schluessel, text, abstand, art) {
 
 function setzeBrandZurueck() {
   brand = null;
-  rauch = zonen.map(function () { return { volumen: 0, dicke: 0, unten: WAND_HOEHE, dichte: 0 }; });
   partikel = [];
   spruehtGerade = false;
   stossDauer = 0;
@@ -53,17 +52,24 @@ function setzeBrandZurueck() {
 }
 
 function starteBrand(szenario) {
+  const etage = etageNachId(szenario.etage);
   brand = {
     sz: szenario, x: szenario.x, y: szenario.y, z: szenario.z,
-    zone: zoneNachId(szenario.raum),
+    etage: etage,
+    zone: etagen[etage].zonen.findIndex(function (q) { return q.id === szenario.raum; }),
     glut: SPIELWERTE.brandStart, flammen: SPIELWERTE.brandStart,
     aus: false, vollbrand: false, niedrig: false, zuGrossGemeldet: false, maxFlammen: 0,
   };
 }
 
 function abstandZumBrand() {
-  if (!brand) return 99;
+  if (!brand || brand.etage !== W.idx) return 99;
   return Math.hypot(spieler.x - brand.x, spieler.z - brand.z);
+}
+
+// Der Raum, in dem es brennt (Zonen-Objekt)
+function brandRaum() {
+  return brand && brand.zone >= 0 ? etagen[brand.etage].zonen[brand.zone] : null;
 }
 
 function loescheBrand(wie) {
@@ -74,7 +80,8 @@ function loescheBrand(wie) {
   protokoll.geloescht = wie;
   protokoll.geloeschtUm = zeit;
   spieleRichtig();
-  zeigeMeldung(MELDUNGEN.geloescht, "gut", 9000);
+  const extra = brand.sz.hinweis && MELDUNGEN[brand.sz.hinweis] ? " " + MELDUNGEN[brand.sz.hinweis] : "";
+  zeigeMeldung(MELDUNGEN.geloescht + extra, "gut", extra ? 12000 : 9000);
 }
 
 // Wie weit ist eine Tür offen? (1 = ganz offen, 0,03 = zu, ein bisschen zieht immer durch)
@@ -104,33 +111,48 @@ function aktualisiereBrand(dt) {
       brand.zuGrossGemeldet = true;
       zeigeMeldung(MELDUNGEN.zuGross, "gefahr", 7000);
     }
-    if (brand.zone >= 0) {
+    const raum = brandRaum();
+    if (raum) {
       const staerke = Math.max(brand.flammen, brand.glut * 0.6) / 100;
-      rauch[brand.zone].volumen += SPIELWERTE.rauchProduktion * staerke * (brand.vollbrand ? 3 : 1) * dt;
+      raum.rauch.volumen += SPIELWERTE.rauchProduktion * staerke * (brand.vollbrand ? 3 : 1) * dt;
     }
   }
-  // Rauch zieht durch Türen
-  for (const t of tueren) {
-    if (t.zoneA < 0 || t.zoneB < 0) continue;
-    const a = rauch[t.zoneA], b = rauch[t.zoneB];
-    let q = 1.4 * (Math.max(0, a.dicke - 0.7) - Math.max(0, b.dicke - 0.7)) * tuerOffenAnteil(t) * dt;
-    if (q > 0) q = Math.min(q, a.volumen);
-    else q = -Math.min(-q, b.volumen);
-    a.volumen -= q;
-    b.volumen += q;
+  // Rauch zieht durch Türen (auf allen Etagen)
+  for (const e of etagen) {
+    for (const t of e.tueren) {
+      if (t.zoneA < 0 || t.zoneB < 0) continue;
+      fliesse(e.zonen[t.zoneA].rauch, e.zonen[t.zoneB].rauch, 1.4 * tuerOffenAnteil(t), 0.7, 0.7, dt);
+    }
   }
-  for (let i = 0; i < rauch.length; i++) {
-    const r = rauch[i];
-    if (!brand || brand.aus) r.volumen *= Math.exp(-0.012 * dt);
-    r.dicke = Math.min(2.5, r.volumen / zonen[i].flaeche);
-    r.unten = WAND_HOEHE - r.dicke;
-    r.dichte = Math.min(1, r.dicke / 1.0) * 0.9;
+  // Im Treppenhaus steigt Rauch von Etage zu Etage nach oben
+  for (let i = 0; i + 1 < etagen.length; i++) {
+    const unten = etagen[i].zonen.find(function (q) { return q.id === "treppe"; });
+    const oben = etagen[i + 1].zonen.find(function (q) { return q.id === "treppe"; });
+    if (unten && oben) fliesse(unten.rauch, oben.rauch, 0.9, 0.3, 0.9, dt);
+  }
+  for (const e of etagen) {
+    for (const q of e.zonen) {
+      const r = q.rauch;
+      if (!brand || brand.aus) r.volumen *= Math.exp(-0.012 * dt);
+      r.dicke = Math.min(2.5, r.volumen / q.flaeche);
+      r.unten = WAND_HOEHE - r.dicke;
+      r.dichte = Math.min(1, r.dicke / 1.0) * 0.9;
+    }
   }
   erzeugeFeuerPartikel(dt);
   bewegePartikel(dt);
 }
 
-// Wie dicht ist der Rauch an einem Punkt? (0 = klar, 1 = sehr dicht)
+// Rauch fließt von a nach b, wenn er in a weiter herunterreicht (schwelle = ab welcher Dicke)
+function fliesse(a, b, staerke, schwelleA, schwelleB, dt) {
+  let q = staerke * (Math.max(0, a.dicke - schwelleA) - Math.max(0, b.dicke - schwelleB)) * dt;
+  if (q > 0) q = Math.min(q, a.volumen);
+  else q = -Math.min(-q, b.volumen);
+  a.volumen -= q;
+  b.volumen += q;
+}
+
+// Wie dicht ist der Rauch an einem Punkt der aktuellen Etage? (0 = klar, 1 = sehr dicht)
 function rauchAm(x, y, z) {
   let d = 0;
   const hier = [];
@@ -138,14 +160,14 @@ function rauchAm(x, y, z) {
   if (zi >= 0) hier.push(zi);
   else for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) { const k = zoneAn(x + dx, z + dz); if (k >= 0) hier.push(k); }
   for (const k of hier) {
-    const r = rauch[k];
+    const r = zonen[k].rauch;
     if (y > r.unten) d = Math.max(d, klemme((y - r.unten) / 0.5, 0, 1) * r.dichte);
   }
   return Math.max(d, rauchfahneAm(x, y, z));
 }
 
 function rauchfahneAm(x, y, z) {
-  if (!brand || brand.aus) return 0;
+  if (!brand || brand.aus || brand.etage !== W.idx) return 0;
   const F = Math.max(brand.flammen, brand.glut * 0.5);
   if (F < 6 || zoneAn(x, z) !== brand.zone) return 0;
   const w = brand.sz.wind;
@@ -164,7 +186,7 @@ function rauchfahneAm(x, y, z) {
 
 // Licht des Feuers für den Shader: [x, y, z, Stärke]
 function feuerLicht() {
-  if (!brand || brand.aus) return [0, -50, 0, 0];
+  if (!brand || brand.aus || brand.etage !== W.idx) return [0, -50, 0, 0];
   const flackern = 0.82 + 0.12 * Math.sin(zeit * 23) * Math.sin(zeit * 7.3) + 0.06 * Math.random();
   const w = (brand.flammen / 100 * 2.4 + brand.glut / 100 * 0.35) * flackern;
   return [brand.x, brand.y + 0.35 + brand.flammen / 100 * 0.6, brand.z, w];
@@ -255,7 +277,7 @@ function stichflamme() {
 }
 
 function bewegePartikel(dt) {
-  const zone = brand && brand.zone >= 0 ? zonen[brand.zone] : null;
+  const zone = brandRaum();
   for (const p of partikel) {
     p.alter += dt;
     p.w += p.dw * dt;
@@ -297,10 +319,9 @@ function bewegePartikel(dt) {
 // Rauchschicht, Rauch, Löschmittel und Flammen zeichnen
 function zeichneEffekte(auge) {
   const schichten = [];
-  for (let i = 0; i < rauch.length; i++) {
-    const r = rauch[i];
+  for (const q of zonen) {
+    const r = q.rauch;
     if (r.dicke < 0.03) continue;
-    const q = zonen[i];
     const a = Math.min(0.85, r.dicke * 0.75);
     for (const [y, alpha, versatz, tempo] of [[r.unten, a, 0, 0.02], [r.unten + Math.min(0.3, r.dicke * 0.45), a * 0.75, 0.37, -0.013]]) {
       const u = zeit * tempo + versatz;
@@ -310,7 +331,9 @@ function zeichneEffekte(auge) {
   zeichneSchichten(schichten, "rauchschicht");
 
   const weich = [], leuchten = [];
+  const brandHier = brand && brand.etage === W.idx;
   for (const p of partikel) {
+    if (p.art !== "spray" && !brandHier) continue;   // Feuer und Rauch einer anderen Etage
     const t = p.alter / p.leben;
     const dx = p.x - auge[0], dy = p.y - auge[1], dz = p.z - auge[2];
     if (p.art === "rauch") {
@@ -330,7 +353,7 @@ function zeichneEffekte(auge) {
       leuchten.push({ x: p.x, y: p.y, z: p.z, g: p.g0, f: [1, 0.75, 0.3, 1 - t], w: 0 });
     }
   }
-  if (brand && !brand.aus) {
+  if (brandHier && !brand.aus) {
     const F = brand.flammen, G = brand.glut;
     leuchten.push({ x: brand.x, y: brand.y + 0.08 + F / 300, z: brand.z, g: 0.35 + F / 45 + G / 200, f: [1, 0.42, 0.12, 0.2 + G / 350], w: 0 });
     if (G > 1) leuchten.push({ x: brand.x, y: brand.y + 0.03, z: brand.z, g: brand.sz.groesse * 1.3, f: [1, 0.25, 0.05, Math.min(0.8, 0.2 + G / 80)], w: 0 });
@@ -408,7 +431,7 @@ function spruehe(dt) {
   }
   const eff = stossDauer < 2 ? 1 : Math.max(0.5, 1 - (stossDauer - 2) * 0.25);
   erzeugeSpruehPartikel(l.art, dt);
-  if (!brand || brand.aus) return;
+  if (!brand || brand.aus || brand.etage !== W.idx) return;
 
   // Trifft der Strahl den Brandherd (Glut) oder nur die Flammen?
   const auge = augenPunkt(), vor = blickVektor();

@@ -34,6 +34,7 @@ function setzeTelefonZurueck() {
   telefon.ohne = {};
   telefon.plan = [];
   telefon.falschNotruf = undefined;
+  telefon.falscheEtage = undefined;
   element("handy").hidden = true;
   element("handy-verlauf").replaceChildren();
   element("handy-antworten").replaceChildren();
@@ -146,10 +147,15 @@ function verbinde() {
 }
 
 function ersetzeImNotruf(text) {
-  const andere = SZENARIEN.filter(function (s) { return s.id !== szenario.id; });
+  const andere = SZENARIEN.filter(function (s) { return s.notruf !== szenario.notruf; });
   if (telefon.falschNotruf === undefined) telefon.falschNotruf = andere[Math.floor(Math.random() * andere.length)].notruf;
+  const brandEtage = etagen[etageNachId(szenario.etage)];
+  if (telefon.falscheEtage === undefined) {
+    const sonst = etagen.filter(function (e) { return e !== brandEtage; });
+    telefon.falscheEtage = sonst[Math.floor(Math.random() * sonst.length)].name;
+  }
   return fuelle(text, {
-    firma: FIRMA.name, adresse: FIRMA.adresse, etage: FIRMA.etage,
+    firma: FIRMA.name, adresse: FIRMA.adresse, etage: brandEtage.name, falscheEtage: telefon.falscheEtage,
     notruf: szenario.notruf, falschNotruf: telefon.falschNotruf,
   });
 }
@@ -191,7 +197,7 @@ function beantworte(index) {
 
   if (ergebnis === "unklar") {
     (telefon.ohne[nr] || (telefon.ohne[nr] = [])).push(a);
-    spaeter(1.5, function () { if (telefon.status === "gespraech") { sage(a.folge); zeigeAntworten(); } });
+    spaeter(1.5, function () { if (telefon.status === "gespraech") { sage(ersetzeImNotruf(a.folge)); zeigeAntworten(); } });
     return;
   }
   protokoll.antworten[nr] = ergebnis;
@@ -200,7 +206,7 @@ function beantworte(index) {
     // Mit der Adresse kann die Leitstelle die Feuerwehr losschicken
     if (protokoll.alarmiertUm === null) protokoll.alarmiertUm = zeit + (ergebnis === "falsch" ? 90 : 0);
   }
-  const antwort = (ergebnis === "falsch" && a.folge) ? a.folge : NOTRUF.verstanden;
+  const antwort = (ergebnis === "falsch" && a.folge) ? ersetzeImNotruf(a.folge) : NOTRUF.verstanden;
   if (nr + 1 < NOTRUF.fragen.length) {
     spaeter(1.4, function () {
       if (telefon.status !== "gespraech") return;

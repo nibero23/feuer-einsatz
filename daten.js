@@ -51,8 +51,11 @@ const TEXTE = {
   stadtText:  "Von oben gesehen: Lauf durch eine kleine Stadt und lösch Brände mit dem passenden Feuerlöscher.",
   stadtLink:  "Stadt-Einsatz öffnen",
   steuerungTitel: "Steuerung",
-  steuerungPC:    "PC: Laufen mit W A S D oder den Pfeiltasten, umsehen mit der Maus (dafür einmal ins Bild klicken). E = benutzen (Löscher nehmen, Tür, Hausalarm, Fluchtplan, Kollegen warnen). Leertaste oder linke Maustaste gedrückt halten = sprühen. C = ducken, H = Handy, Q = Löscher abstellen, P = Pause.",
-  steuerungHandy: "Handy und Tablet: links das Steuerkreuz zum Laufen, rechts übers Bild wischen zum Umsehen, dazu Knöpfe für Benutzen, Sprühen, Ducken, Handy und Ablegen. Am besten quer halten.",
+  spalteWas:      "Was",
+  spaltePC:       "PC",
+  spalteHandy:    "Handy / Tablet",
+  steuerungTipp:  "Tipp fürs Handy: am besten quer halten.",
+  pauseHinweis:   "Das Spiel ist angehalten. Mit „Weiter“ oder Esc geht es weiter.",
   rekord:     "Dein bester Einsatz:",
   keinWebGL:  "Dein Browser kann leider keine 3D-Grafik (WebGL) anzeigen. Probier einen aktuellen Browser wie Chrome, Edge, Firefox oder Safari. Der Stadt-Einsatz funktioniert trotzdem.",
 
@@ -99,6 +102,22 @@ const TEXTE = {
   falsch:     "Falsch",
   teilweise:  "Teilweise",
 };
+
+
+// ---------------------------------------------------------------------
+// STEUERUNG – steht im Hauptmenü, vor dem Spiel und im Pausenmenü
+// was = was man tun will, pc = Tasten am PC, handy = Knöpfe am Handy
+// ---------------------------------------------------------------------
+const STEUERUNG = [
+  { was: "Laufen",                          pc: "W A S D oder Pfeiltasten ↑ ↓",                   handy: "Steuerkreuz links" },
+  { was: "Umsehen",                         pc: "Maus (einmal ins Bild klicken), Pfeiltasten ← →", handy: "Rechts übers Bild wischen" },
+  { was: "Benutzen: Löscher nehmen, Tür, Hausalarm, Fluchtplan, Kollegen warnen", pc: "E", handy: "Knopf „Benutzen“" },
+  { was: "Sprühen (gedrückt halten)",       pc: "Leertaste oder linke Maustaste",                  handy: "Knopf „Sprühen“" },
+  { was: "Ducken / Aufstehen",              pc: "C",                                               handy: "Knopf „Ducken“" },
+  { was: "Handy (Notruf)",                  pc: "H, Nummer tippen, Enter. Antworten mit 1, 2, 3",  handy: "Knopf „Handy“" },
+  { was: "Löscher abstellen",               pc: "Q",                                               handy: "Knopf „Ablegen“" },
+  { was: "Pause und Steuerung ansehen",     pc: "Esc oder P",                                      handy: "Knopf „Pause“ oben rechts" },
+];
 
 
 // ---------------------------------------------------------------------

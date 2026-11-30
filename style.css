@@ -249,13 +249,47 @@ button { font: inherit; cursor: pointer; }
   background: rgba(0, 0, 0, 0.55);
 }
 .ueberlagerung-kasten {
-  max-width: 560px;
-  padding: 22px 26px;
+  width: 100%;
+  max-width: 660px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 20px 24px;
   color: var(--text);
   background: var(--flaeche);
   border-radius: var(--ecken);
 }
 .ueberlagerung-kasten h2 { margin-top: 0; }
+.ueberlagerung-kasten h3 { margin: 14px 0 6px; font-size: 1rem; }
+.ueberlagerung-kasten > * { flex-shrink: 0; margin-bottom: 0; }
+.ueberlagerung-kasten > p { margin-top: 0; margin-bottom: 10px; }
+/* Nur die Tabelle scrollt, die Knöpfe bleiben immer sichtbar */
+.ueberlagerung-kasten .tabelle-rahmen { flex: 1 1 auto; align-self: stretch; min-height: 70px; overflow: auto; }
+
+/* ----- Steuerungstabelle (Menü, Einstieg, Pause) ----- */
+.tabelle-rahmen { overflow-x: auto; }
+.steuerung-tabelle {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.steuerung-tabelle th, .steuerung-tabelle td {
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #e2e2e2;
+}
+.steuerung-tabelle th { font-size: 0.8rem; color: var(--text-leise); }
+.steuerung-tabelle td.taste { font-weight: 700; }
+.nur-touch { display: none; }
+body.touch .nur-touch { display: block; }
+@media (max-height: 560px) {
+  .ueberlagerung { padding: 8px; }
+  .ueberlagerung-kasten { padding: 12px 16px; }
+  .steuerung-tabelle th, .steuerung-tabelle td { padding: 3px 6px; font-size: 0.82rem; }
+}
 
 .plan-ansicht {
   position: absolute;

@@ -18,6 +18,49 @@ let tasteSprueht = false;
 let knopfSprueht = false;
 let istTouch = false;
 let blickFinger = null;
+let mausAbsichtlichFrei = false;   // true: das Spiel gibt die Maus selbst frei (Handy, Plan, Pause)
+
+// Maus freigeben, ohne dass das Spiel deshalb pausiert
+function gibMausFrei() {
+  if (document.pointerLockElement && document.exitPointerLock) {
+    mausAbsichtlichFrei = true;
+    document.exitPointerLock();
+  }
+}
+
+// Steuerungstabelle aus STEUERUNG (daten.js) bauen; spalten: "pc", "handy" oder beide
+function baueSteuerungsTabelle(tabelle, spalten) {
+  const kopf = document.createElement("tr");
+  for (const titel of [TEXTE.spalteWas].concat(spalten.map(function (s) { return s === "pc" ? TEXTE.spaltePC : TEXTE.spalteHandy; }))) {
+    const th = document.createElement("th");
+    th.textContent = titel;
+    kopf.appendChild(th);
+  }
+  const thead = document.createElement("thead");
+  thead.appendChild(kopf);
+  const tbody = document.createElement("tbody");
+  for (const zeile of STEUERUNG) {
+    const tr = document.createElement("tr");
+    const was = document.createElement("td");
+    was.textContent = zeile.was;
+    tr.appendChild(was);
+    for (const s of spalten) {
+      const td = document.createElement("td");
+      td.className = "taste";
+      td.textContent = zeile[s];
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  tabelle.replaceChildren(thead, tbody);
+}
+
+function baueSteuerungsTabellen() {
+  baueSteuerungsTabelle(element("steuerung-menue"), ["pc", "handy"]);
+  const geraet = istTouch ? ["handy"] : ["pc"];
+  baueSteuerungsTabelle(element("steuerung-einstieg"), geraet);
+  baueSteuerungsTabelle(element("steuerung-pause"), geraet);
+}
 
 function aktualisiereEingabe() {
   const t = gedrueckteTasten;
@@ -66,8 +109,15 @@ function verbindeSteuerung() {
       return;
     }
     if (handyTaste(e)) { e.preventDefault(); return; }
+    if (!begonnen) return;
     if (pausiert) {
-      if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) setzePause(false);
+      // Kurz nach dem Öffnen nicht gleich wieder schließen (Esc löst manchmal beides aus)
+      if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat && performance.now() - pauseSeit > 400) setzePause(false);
+      return;
+    }
+    if (e.code === "Escape" && !e.repeat) {
+      setzePause(true);
+      e.preventDefault();
       return;
     }
     const code = e.code;
@@ -100,7 +150,12 @@ function verbindeSteuerung() {
   // ----- Maus (Pointer Lock: der Mauszeiger verschwindet, die Maus dreht den Blick) -----
   feld.addEventListener("click", fangeMaus);
   document.addEventListener("pointerlockchange", function () {
-    if (document.pointerLockElement !== feld) mausSprueht = false;
+    if (document.pointerLockElement !== feld) {
+      mausSprueht = false;
+      // Maus wurde nicht vom Spiel freigegeben, sondern mit Esc (oder Fensterwechsel): Pause
+      if (!mausAbsichtlichFrei && laeuft && begonnen && !pausiert && !telefon.offen && !planIstOffen()) setzePause(true);
+      mausAbsichtlichFrei = false;
+    }
     aktualisiereMausHinweis();
   });
   document.addEventListener("mousemove", function (e) {

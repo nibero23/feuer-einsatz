@@ -198,14 +198,17 @@ function beginne() {
   aktualisiereMausHinweis();
 }
 
+let pauseSeit = 0;
+
 function setzePause(an) {
   if (!laeuft || !begonnen) return;
   pausiert = an;
   element("pause").hidden = !an;
   if (an) {
+    pauseSeit = performance.now();
     stoppeSpruehStrahl();
     lasseAllesLos();
-    if (document.pointerLockElement) document.exitPointerLock();
+    gibMausFrei();
     element("weiter-button").focus({ preventScroll: true });
   } else {
     letzteZeit = performance.now();
@@ -218,7 +221,7 @@ function brecheAb() {
   laeuft = false;
   stoppeAlleToene();
   setzeFeuerTon(0, 0);
-  if (document.pointerLockElement) document.exitPointerLock();
+  gibMausFrei();
   zeigeStartTexte();
   zeigeBildschirm("start");
 }
@@ -420,7 +423,7 @@ function oeffnePlan(standort) {
   const c = element("plan-gross");
   zeichnePlan(c.getContext("2d"), c.width, c.height, standort);
   element("plan-ansicht").hidden = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  gibMausFrei();
   element("plan-zu").focus({ preventScroll: true });
   aktualisiereMausHinweis();
 }
@@ -641,7 +644,7 @@ function beende(grund) {
   stoppeSpruehStrahl();
   stoppeAlleToene();
   setzeFeuerTon(0, 0);
-  if (document.pointerLockElement) document.exitPointerLock();
+  gibMausFrei();
   lasseAllesLos();
   telefon.offen = false;
   element("handy").hidden = true;
@@ -765,7 +768,7 @@ function initialisiere() {
   const texte = {
     "titel": TEXTE.titel, "untertitel": TEXTE.untertitel, "buero-titel": TEXTE.bueroTitel, "buero-text": TEXTE.bueroText,
     "start-button": TEXTE.bueroStart, "stadt-titel": TEXTE.stadtTitel, "stadt-text": TEXTE.stadtText, "stadt-link": TEXTE.stadtLink,
-    "steuerung-titel": TEXTE.steuerungTitel, "steuerung-pc": TEXTE.steuerungPC, "steuerung-handy": TEXTE.steuerungHandy,
+    "steuerung-titel": TEXTE.steuerungTitel, "pause-hinweis": TEXTE.pauseHinweis,
     "einstieg-titel": TEXTE.einstiegTitel, "einstieg-text": fuelle(TEXTE.einstiegText, { firma: FIRMA.name }),
     "einstieg-pc": TEXTE.einstiegPC, "einstieg-knopf": TEXTE.einstiegKnopf, "maus-hinweis": TEXTE.mausHinweis,
     "text-gesundheit": TEXTE.gesundheit, "pause-button": TEXTE.pause, "pause-titel": TEXTE.pause,
@@ -775,6 +778,8 @@ function initialisiere() {
     "handy-anrufen": TEXTE.handyAnrufen, "handy-loeschen": TEXTE.handyLoeschen, "handy-auflegen": TEXTE.handyAuflegen, "handy-weg": TEXTE.handyWeg,
   };
   for (const [id, text] of Object.entries(texte)) element(id).textContent = text;
+  for (const e of document.querySelectorAll(".steuerung-ueberschrift")) e.textContent = TEXTE.steuerungTitel;
+  for (const e of document.querySelectorAll(".steuerung-tipp")) e.textContent = TEXTE.steuerungTipp;
   for (const zeile of CREDITS) {
     const li = document.createElement("li");
     li.textContent = zeile;
@@ -803,6 +808,7 @@ function initialisiere() {
     if (document.hidden && laeuft && begonnen && !pausiert) setzePause(true);
   });
   verbindeSteuerung();
+  baueSteuerungsTabellen();
   zeigeBildschirm("start");
 }
 

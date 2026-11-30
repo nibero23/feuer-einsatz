@@ -22,9 +22,11 @@ Ein Spiel von Niclas Rosenmüller und Marvin Sandtel, Klasse Eit25-2, BBS-Lingen
 | Ducken | C | Knopf „Ducken“ |
 | Handy | H, dann Ziffern und Enter, Antworten mit 1 bis 3 | Knopf „Handy“ |
 | Löscher abstellen | Q | Knopf „Ablegen“ |
-| Pause | P | Knopf „Pause“ |
+| Pause (mit Steuerung zum Nachschauen) | Esc oder P | Knopf „Pause“ oben rechts |
 
 Wenn man auf etwas schaut, das man benutzen kann, steht unter dem Fadenkreuz, was passiert (z. B. „E: Schaumlöscher 6 l nehmen“).
+
+Die Steuerung steht vor dem Spiel im Startfenster, im Pausenmenü und im Hauptmenü. Alle drei Tabellen entstehen aus `STEUERUNG` in `daten.js`; am PC wird die PC-Spalte gezeigt, am Handy die Handy-Spalte. Wird die Maus mit Esc freigegeben (oder wechselt man das Fenster), hält das Spiel automatisch an.
 
 ## So läuft ein Büro-Einsatz ab
 

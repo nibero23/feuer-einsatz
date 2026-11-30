@@ -65,7 +65,7 @@ function oeffneHandy() {
   if (!laeuft || pausiert) return;
   telefon.offen = true;
   element("handy").hidden = false;
-  if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
+  gibMausFrei();
   zeigeHandyAnsicht();
 }
 

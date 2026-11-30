@@ -1,0 +1,9 @@
+# Diese Dateien werden NICHT ins öffentliche Repository hochgeladen.
+
+# Von Windows automatisch angelegte Dateien
+Thumbs.db
+desktop.ini
+
+# Interne Notizen und Tests (bleiben nur auf diesem PC)
+UEBERGABE.md
+tests/

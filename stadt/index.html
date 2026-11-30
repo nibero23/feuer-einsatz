@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stadt-Einsatz</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <!-- Erscheint nur, wenn in daten.js oder karte.js etwas nicht stimmt -->
+    <div id="fehler" class="fehler" role="alert" hidden></div>
+
+    <!-- ===== START ===== -->
+    <section id="start" class="bildschirm" hidden>
+      <h1 id="titel" tabindex="-1"></h1>
+      <p id="untertitel" class="untertitel"></p>
+      <p id="anleitung"></p>
+      <p id="steuerung-text" class="hinweis"></p>
+      <p id="start-rekord" class="rekord"></p>
+      <button id="start-button" class="haupt-button" type="button"></button>
+      <p><a class="menue-link" href="../index.html">← Hauptmenü</a></p>
+      <footer class="credits"><ul id="credits-liste"></ul></footer>
+    </section>
+
+    <!-- ===== SPIEL ===== -->
+    <section id="spiel" class="bildschirm" hidden>
+      <h2 class="sr-nur" tabindex="-1">Stadt-Einsatz</h2>
+
+      <!-- Anzeige: Leben, Punkte, Schichtzeit, getragener Löscher -->
+      <div class="hud">
+        <div><span id="text-leben"></span> <strong id="anzeige-leben"></strong></div>
+        <div><span id="text-punkte"></span> <strong id="anzeige-punkte"></strong></div>
+        <div><span id="text-zeit"></span> <strong id="anzeige-zeit"></strong></div>
+        <div class="hud-loescher">
+          <span id="anzeige-loescher"></span>
+          <div class="fuell-balken"><div id="loescher-fuellung" class="fuell-stand"></div></div>
+        </div>
+        <button id="tafel-button" class="klein-button" type="button"></button>
+        <button id="ton-button" class="klein-button" type="button"></button>
+      </div>
+
+      <!-- Spielfeld: wird von zeichnen.js gemalt (Canvas = Zeichenfläche) -->
+      <canvas id="feld" class="feld" width="640" height="448" tabindex="0"
+              aria-label="Stadt von oben. Pfeiltasten laufen, Leertaste sprüht, E nimmt einen Löscher, T zeigt die Brandklassen."></canvas>
+
+      <p id="meldung" class="meldung" aria-live="polite"></p>
+
+      <!-- Steuerung für Handy und Tablet -->
+      <div class="touch-steuerung">
+        <div id="steuerkreuz" class="steuerkreuz" aria-hidden="true"><div id="steuerkreuz-knopf" class="steuerkreuz-knopf"></div></div>
+        <div class="touch-knoepfe">
+          <button id="knopf-nehmen" class="touch-knopf" type="button"></button>
+          <button id="knopf-spruehen" class="touch-knopf spruehen" type="button"></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ENDE ===== -->
+    <section id="ende" class="bildschirm" hidden>
+      <h2 id="ende-titel" tabindex="-1"></h2>
+      <p id="ende-text"></p>
+      <p id="ende-punkte" class="gross"></p>
+      <p id="ende-statistik"></p>
+      <p id="ende-rekord" class="rekord"></p>
+      <div id="gelernt" class="kasten" hidden>
+        <h3 id="gelernt-titel"></h3>
+        <ul id="gelernt-liste"></ul>
+      </div>
+      <button id="nochmal" class="haupt-button" type="button"></button>
+      <p><a class="menue-link" href="../index.html">← Hauptmenü</a></p>
+    </section>
+
+    <!-- ===== BRANDKLASSEN-TAFEL (pausiert das Spiel) ===== -->
+    <dialog id="tafel" class="tafel">
+      <h2 id="tafel-titel"></h2>
+      <div class="tabelle-rahmen"><table id="tafel-tabelle"></table></div>
+      <button id="tafel-weiter" class="haupt-button" type="button"></button>
+    </dialog>
+  </main>
+
+  <!-- Reihenfolge ist wichtig: erst Daten und Karte, dann Werkzeuge, dann das Spiel -->
+  <script src="daten.js"></script>
+  <script src="karte.js"></script>
+  <script src="gemeinsam.js"></script>
+  <script src="ton.js"></script>
+  <script src="zeichnen.js"></script>
+  <script src="steuerung.js"></script>
+  <script src="spiel.js"></script>
+</body>
+</html>

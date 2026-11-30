@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Feuer-Einsatz</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="menue-rahmen">
+    <!-- Erscheint nur, wenn in daten.js oder karte.js etwas nicht stimmt -->
+    <div id="fehler" class="fehler" role="alert" hidden></div>
+
+    <!-- ===== HAUPTMENÜ ===== -->
+    <section id="start" class="bildschirm" hidden>
+      <h1 id="titel" tabindex="-1"></h1>
+      <p id="untertitel" class="untertitel"></p>
+      <div class="karten">
+        <article class="karte karte-haupt">
+          <h2 id="buero-titel"></h2>
+          <p id="buero-text"></p>
+          <p id="start-rekord" class="rekord" hidden></p>
+          <p id="kein-webgl" class="fehler" hidden></p>
+          <button id="start-button" class="haupt-button" type="button"></button>
+        </article>
+        <article class="karte">
+          <h2 id="stadt-titel"></h2>
+          <p id="stadt-text"></p>
+          <a id="stadt-link" class="zweit-button" href="stadt/index.html"></a>
+        </article>
+      </div>
+      <details class="kasten">
+        <summary id="steuerung-titel"></summary>
+        <p id="steuerung-pc"></p>
+        <p id="steuerung-handy"></p>
+      </details>
+      <footer class="credits"><ul id="credits-liste"></ul></footer>
+    </section>
+
+    <!-- ===== AUSWERTUNG ===== -->
+    <section id="ende" class="bildschirm" hidden>
+      <h2 id="ende-titel" tabindex="-1"></h2>
+      <p id="ende-text"></p>
+      <p id="ende-note" class="gross"></p>
+      <p id="ende-ergebnis" class="ergebnis"></p>
+      <p id="ende-zeit" class="hinweis"></p>
+      <p id="ende-rekord" class="rekord"></p>
+      <ul id="auswertung-liste" class="auswertung"></ul>
+      <div class="knopf-reihe">
+        <button id="nochmal" class="haupt-button" type="button"></button>
+        <button id="zum-menue" class="zweit-button" type="button"></button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== SPIEL (füllt das ganze Fenster) ===== -->
+  <section id="spiel" class="bildschirm spiel" hidden>
+    <canvas id="welt" class="welt" tabindex="0"
+            aria-label="Büro in Ego-Perspektive. W A S D laufen, Maus umsehen, E benutzen, Leertaste sprühen, C ducken, H Handy."></canvas>
+    <div id="rauch-schleier" class="rauch-schleier"></div>
+    <div id="schaden" class="schaden"></div>
+    <div class="fadenkreuz" aria-hidden="true"></div>
+
+    <div class="hud-oben">
+      <div class="gesundheit">
+        <span id="text-gesundheit"></span>
+        <div class="balken"><div id="gesundheit-stand" class="balken-stand"></div></div>
+      </div>
+      <span id="uhr" class="uhr"></span>
+      <button id="ton-button" class="klein-button" type="button"></button>
+      <button id="pause-button" class="klein-button" type="button"></button>
+    </div>
+
+    <p id="meldung" class="meldung" aria-live="polite" hidden></p>
+    <p id="untertitel-zeile" class="untertitel-zeile" aria-live="polite" hidden></p>
+    <p id="aktion-hinweis" class="aktion-hinweis" hidden></p>
+    <p id="maus-hinweis" class="maus-hinweis" hidden></p>
+    <div id="loescher-anzeige" class="loescher-anzeige" hidden>
+      <span id="loescher-name"></span>
+      <div class="balken"><div id="loescher-stand" class="balken-stand"></div></div>
+    </div>
+
+    <!-- Steuerung für Handy und Tablet -->
+    <div class="touch-steuerung">
+      <div id="steuerkreuz" class="steuerkreuz" aria-hidden="true"><div id="steuerkreuz-knopf" class="steuerkreuz-knopf"></div></div>
+      <div class="touch-knoepfe">
+        <button id="knopf-handy" class="touch-knopf" type="button"></button>
+        <button id="knopf-ducken" class="touch-knopf" type="button"></button>
+        <button id="knopf-ablegen" class="touch-knopf" type="button" hidden></button>
+        <button id="knopf-benutzen" class="touch-knopf" type="button"></button>
+        <button id="knopf-spruehen" class="touch-knopf spruehen" type="button"></button>
+      </div>
+    </div>
+
+    <!-- Das Handy -->
+    <div id="handy" class="handy" hidden>
+      <div class="handy-status"><span id="handy-uhr"></span><span>LTE</span></div>
+      <div id="handy-waehlen">
+        <div id="handy-nummer" class="handy-nummer"></div>
+        <div id="handy-tasten" class="handy-tasten"></div>
+        <div class="handy-unten">
+          <button id="handy-loeschen" class="handy-klein" type="button"></button>
+          <button id="handy-anrufen" class="handy-gruen" type="button"></button>
+        </div>
+      </div>
+      <div id="handy-anruf" hidden>
+        <div class="handy-anrufer"><strong id="handy-anrufer"></strong><span id="handy-dauer"></span></div>
+        <div id="handy-verlauf" class="handy-verlauf"></div>
+        <div id="handy-antworten" class="handy-antworten"></div>
+        <button id="handy-auflegen" class="handy-rot" type="button"></button>
+      </div>
+      <button id="handy-weg" class="handy-weg" type="button"></button>
+    </div>
+
+    <!-- Fluchtplan groß -->
+    <div id="plan-ansicht" class="plan-ansicht" hidden>
+      <canvas id="plan-gross" width="1200" height="900"></canvas>
+      <button id="plan-zu" class="haupt-button" type="button"></button>
+    </div>
+
+    <!-- Einstieg und Pause -->
+    <div id="einstieg" class="ueberlagerung">
+      <div class="ueberlagerung-kasten">
+        <h2 id="einstieg-titel"></h2>
+        <p id="einstieg-text"></p>
+        <p id="einstieg-pc" class="hinweis nur-pc"></p>
+        <button id="einstieg-knopf" class="haupt-button" type="button"></button>
+      </div>
+    </div>
+    <div id="pause" class="ueberlagerung" hidden>
+      <div class="ueberlagerung-kasten">
+        <h2 id="pause-titel"></h2>
+        <div class="knopf-reihe">
+          <button id="weiter-button" class="haupt-button" type="button"></button>
+          <button id="abbrechen-button" class="zweit-button" type="button"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reihenfolge ist wichtig: Daten, Werkzeuge, Grafik, Welt, dann das Spiel -->
+  <script src="hilfen.js"></script>
+  <script src="daten.js"></script>
+  <script src="karte.js"></script>
+  <script src="grafik.js"></script>
+  <script src="plan.js"></script>
+  <script src="welt.js"></script>
+  <script src="brand.js"></script>
+  <script src="telefon.js"></script>
+  <script src="steuerung.js"></script>
+  <script src="ton.js"></script>
+  <script src="spiel.js"></script>
+</body>
+</html>

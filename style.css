@@ -1,0 +1,418 @@
+/* =====================================================================
+   style.css  –  DAS AUSSEHEN
+   Ganz oben stehen die Farben. Ändert ihr dort eine, ändert sie sich überall.
+   ===================================================================== */
+
+:root {
+  --hintergrund: #f2f2f2;
+  --flaeche:     #ffffff;
+  --text:        #1f1f1f;
+  --text-leise:  #5c5c5c;
+  --rand:        #c8c8c8;
+  --akzent:      #c62828;
+  --akzent-text: #ffffff;
+  --fokus:       #1a5fb4;
+  --gut:         #1e7d32;
+  --halb:        #a15c00;
+  --schlecht:    #b3261e;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --ecken: 12px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--hintergrund);
+  color: var(--text);
+  font-family: var(--schrift);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+body.im-spiel { overflow: hidden; background: #000; }
+body.im-spiel .menue-rahmen { display: none; }
+
+.menue-rahmen {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+}
+
+h1, h2, h3 { line-height: 1.2; }
+h1 { font-size: 2.2rem; margin: 8px 0 4px; }
+h1:focus, h2:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+
+.untertitel { color: var(--text-leise); font-weight: 600; margin-top: 0; }
+.hinweis    { font-size: 0.92rem; color: var(--text-leise); }
+.rekord     { font-weight: 700; }
+.gross      { font-size: 1.7rem; font-weight: 800; color: var(--akzent); margin: 4px 0; }
+.ergebnis   { font-size: 1.2rem; font-weight: 700; margin: 0; }
+
+button { font: inherit; cursor: pointer; }
+
+.haupt-button, .zweit-button {
+  display: inline-block;
+  min-width: 200px;
+  min-height: 50px;
+  margin-top: 12px;
+  padding: 12px 22px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  border-radius: var(--ecken);
+}
+.haupt-button { color: var(--akzent-text); background: var(--akzent); border: none; }
+.haupt-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.zweit-button { color: var(--text); background: var(--flaeche); border: 2px solid var(--rand); }
+.knopf-reihe { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.klein-button {
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+}
+
+.karten {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+@media (max-width: 760px) { .karten { grid-template-columns: 1fr; } }
+
+.karte {
+  padding: 18px 20px;
+  background: var(--flaeche);
+  border-radius: var(--ecken);
+  border: 1px solid #e2e2e2;
+}
+.karte h2 { margin-top: 0; }
+.karte-haupt { border-top: 6px solid var(--akzent); }
+
+.kasten {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--flaeche);
+  border-radius: var(--ecken);
+}
+.kasten summary { font-weight: 700; cursor: pointer; }
+
+.fehler {
+  padding: 16px 20px;
+  color: #611a15;
+  background: #fdecea;
+  border: 2px solid var(--schlecht);
+  border-radius: var(--ecken);
+}
+
+.credits {
+  margin-top: 40px;
+  padding-top: 16px;
+  font-size: 0.9rem;
+  color: var(--text-leise);
+  border-top: 1px solid var(--rand);
+}
+.credits ul { margin: 0; padding: 0; list-style: none; }
+
+
+/* ----- Auswertung ----- */
+.auswertung { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 10px; }
+.auswertung-punkt {
+  padding: 10px 14px;
+  background: var(--flaeche);
+  border-radius: var(--ecken);
+  border-left: 6px solid var(--rand);
+}
+.auswertung-punkt p { margin: 4px 0 0; }
+.auswertung-punkt.gut      { border-left-color: var(--gut); }
+.auswertung-punkt.halb     { border-left-color: var(--halb); }
+.auswertung-punkt.schlecht { border-left-color: var(--schlecht); }
+.auswertung-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.auswertung-kopf .punkte { margin-left: auto; color: var(--text-leise); font-variant-numeric: tabular-nums; }
+.marke { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+.gut .marke      { color: var(--gut); }
+.halb .marke     { color: var(--halb); }
+.schlecht .marke { color: var(--schlecht); }
+
+
+/* ----- Spiel: füllt das ganze Fenster ----- */
+.spiel {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.welt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+.rauch-schleier, .schaden {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.rauch-schleier { background: radial-gradient(circle, rgba(70, 70, 72, 0.5) 0%, rgba(40, 40, 42, 0.95) 85%); }
+.schaden { background: radial-gradient(circle, rgba(200, 0, 0, 0) 40%, rgba(200, 0, 0, 0.75) 100%); }
+.fadenkreuz {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.hud-oben {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-shadow: 0 1px 2px #000;
+  font-size: 0.9rem;
+}
+.gesundheit { display: flex; align-items: center; gap: 8px; }
+.balken {
+  width: 140px;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+.balken-stand { width: 100%; height: 100%; background: #43a047; }
+.uhr { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+@media (max-width: 480px) {
+  #text-gesundheit { display: none; }
+  .hud-oben { gap: 6px; left: 8px; right: 8px; }
+  .hud-oben .balken { width: 90px; }
+  .hud-oben .klein-button { padding: 3px 8px; white-space: nowrap; }
+}
+
+.meldung, .untertitel-zeile, .aktion-hinweis, .maus-hinweis {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(720px, calc(100% - 32px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+}
+.meldung { top: 48px; font-weight: 700; }
+.meldung.gut      { background: rgba(27, 94, 32, 0.88); }
+.meldung.schlecht { background: rgba(140, 70, 0, 0.9); }
+.meldung.gefahr   { background: rgba(160, 20, 20, 0.92); }
+.untertitel-zeile { bottom: 150px; font-style: italic; }
+.aktion-hinweis   { top: calc(50% + 28px); font-weight: 700; }
+.maus-hinweis     { bottom: 70px; background: rgba(26, 95, 180, 0.85); }
+
+.loescher-anzeige {
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.loescher-anzeige .balken { width: 180px; margin-top: 4px; }
+
+.ueberlagerung {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.ueberlagerung-kasten {
+  max-width: 560px;
+  padding: 22px 26px;
+  color: var(--text);
+  background: var(--flaeche);
+  border-radius: var(--ecken);
+}
+.ueberlagerung-kasten h2 { margin-top: 0; }
+
+.plan-ansicht {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.8);
+}
+.plan-ansicht canvas {
+  max-width: 100%;
+  max-height: calc(100% - 80px);
+  border-radius: 6px;
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.6);
+}
+
+
+/* ----- Handy ----- */
+.handy {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  width: 300px;
+  max-height: calc(100% - 70px);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px 10px;
+  color: #1f1f1f;
+  background: #f4f5f7;
+  border: 8px solid #15171a;
+  border-radius: 28px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  font-size: 0.92rem;
+}
+.handy-status { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; padding: 0 8px 6px; }
+.handy-nummer {
+  min-height: 2.2em;
+  margin: 4px 0 8px;
+  font-size: 1.6rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+.handy-tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 12px; }
+.handy-taste {
+  aspect-ratio: 1.4;
+  font-size: 1.3rem;
+  border: none;
+  border-radius: 14px;
+  background: #e2e5ea;
+}
+.handy-unten { display: flex; gap: 8px; margin-top: 10px; padding: 0 12px; }
+.handy-gruen, .handy-rot, .handy-klein {
+  flex: 1;
+  min-height: 44px;
+  font-weight: 700;
+  border: none;
+  border-radius: 22px;
+}
+.handy-gruen { color: #fff; background: #2e7d32; }
+.handy-rot   { width: 100%; margin-top: 8px; color: #fff; background: #c62828; }
+.handy-klein { background: #e2e5ea; }
+.handy-weg   { margin-top: 10px; padding: 6px; border: none; background: none; color: #555; text-decoration: underline; }
+#handy-anruf { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.handy-anrufer { display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px 6px; border-bottom: 1px solid #d6d9de; }
+.handy-verlauf {
+  flex: 1;
+  min-height: 120px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px 2px;
+}
+.handy-zeile { margin: 6px 0; padding: 7px 10px; border-radius: 12px; max-width: 92%; }
+.handy-zeile.leitstelle { background: #ffffff; border: 1px solid #d6d9de; }
+.handy-zeile.ich        { margin-left: auto; color: #fff; background: #1a5fb4; }
+.handy-zeile.info       { margin: 6px auto; font-size: 0.8rem; color: #555; background: none; text-align: center; }
+.handy-antworten { display: grid; gap: 6px; }
+.handy-antwort {
+  padding: 8px 10px;
+  text-align: left;
+  color: #1f1f1f;
+  background: #dfe9f7;
+  border: 1px solid #9fbbe2;
+  border-radius: 10px;
+}
+
+
+/* ----- Steuerung für Handy und Tablet ----- */
+.touch-steuerung { display: none; }
+body.touch .touch-steuerung {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+body.touch .nur-pc { display: none; }
+body.touch .loescher-anzeige { bottom: auto; top: 44px; right: 12px; }
+body.touch .untertitel-zeile { bottom: 190px; }
+.steuerkreuz {
+  position: relative;
+  width: 130px;
+  height: 130px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  touch-action: none;
+  pointer-events: auto;
+}
+.steuerkreuz-knopf {
+  position: absolute;
+  left: 30%;
+  top: 30%;
+  width: 40%;
+  height: 40%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.touch-knoepfe {
+  display: grid;
+  grid-template-columns: repeat(2, 96px);
+  gap: 8px;
+  pointer-events: auto;
+}
+.touch-knopf {
+  min-height: 50px;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.5);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 12px;
+  touch-action: none;
+}
+.touch-knopf.spruehen { background: rgba(198, 40, 40, 0.85); border-color: #ff8a80; }
+body.touch .handy { top: 44px; bottom: auto; right: 8px; width: min(420px, 62vw); max-height: calc(100% - 52px); overflow-y: auto; }
+
+/* Wenig Höhe (Handy quer): Handy kompakter, damit „Anrufen“ und die Antworten sichtbar bleiben */
+@media (max-height: 560px) {
+  .handy { border-width: 5px; border-radius: 18px; padding: 6px 8px; font-size: 0.82rem; }
+  .handy-status { padding-bottom: 2px; }
+  .handy-nummer { min-height: 1.4em; margin: 0 0 4px; font-size: 1.2rem; }
+  .handy-tasten { gap: 4px; }
+  .handy-taste { aspect-ratio: auto; height: 32px; font-size: 1rem; border-radius: 9px; }
+  .handy-unten { margin-top: 6px; }
+  .handy-gruen, .handy-rot, .handy-klein { min-height: 34px; }
+  .handy-weg { margin-top: 2px; padding: 2px; }
+  .handy-verlauf { min-height: 50px; max-height: 120px; }
+  .handy-antwort { padding: 5px 8px; }
+  .handy-zeile { margin: 3px 0; padding: 4px 8px; }
+}
